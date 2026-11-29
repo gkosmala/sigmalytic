@@ -110,3 +110,31 @@ def test_downloads_run_in_parallel_and_errors_match_the_original(monkeypatch, tm
         assert False, "should fail"
     except RuntimeError as e:
         assert str(e).startswith("Missing required feeds: DGS30") and "FRED DGS30: FRED timeout" in str(e)
+
+
+def test_fred_uses_the_official_api_when_a_key_is_set(monkeypatch, tmp_path):
+    monkeypatch.setenv("FIN_RADAR_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("FRED_API_KEY", "test-key")
+    from backend import financial_radar_service
+    svc = importlib.reload(financial_radar_service)
+    seen = {}
+
+    class R:
+        ok = True
+        def json(self):
+            return {"observations": [{"date": "2026-11-25", "value": "4.40"}, {"date": "2026-11-26", "value": "."},
+                                     {"date": "2026-11-27", "value": "4.42"}]}
+
+    def fake_get(url, params=None, timeout=None):
+        seen.update(url=url, **params)
+        return R()
+    import requests
+    monkeypatch.setattr(requests, "get", fake_get)
+    rows = svc.fetch_fred_api("DGS10")
+    assert seen["url"] == "https://api.stlouisfed.org/fred/series/observations" and seen["series_id"] == "DGS10"
+    assert seen["api_key"] == "test-key" and seen["file_type"] == "json"
+    assert [(d.date().isoformat(), v) for d, v in rows] == [("2026-11-25", 4.40), ("2026-11-27", 4.42)]
+    monkeypatch.delenv("FRED_API_KEY")
+    from backend import financial_radar_engine as eng
+    monkeypatch.setattr(eng, "fetch_text", _fake_fetch)
+    assert len(svc.fetch_fred_api("DGS10")) == 60                      # no key: the engine's original fetch_fred

@@ -78,6 +78,39 @@ def _cache_age() -> float:
 
 
 FETCH_WORKERS = 8
+FRED_API = "https://api.stlouisfed.org/fred/series/observations"
+FRED_HISTORY_DAYS = 3 * 366
+
+
+def fetch_fred_api(series: str):
+    """FRED series through the official FRED API (the backend's FRED_API_KEY), in the same format as the engine's
+    fetch_fred: [(datetime UTC, value)], oldest first, missing values skipped.
+
+    The engine's fetch_fred downloads fred.stlouisfed.org/graph/fredgraph.csv, which does not answer requests from
+    Render's servers (every one timed out). The API serves the same series and is what the market wire already uses.
+    Without a key, the engine's original fetch_fred is used."""
+    key = os.getenv("FRED_API_KEY", "")
+    if not key:
+        return engine.fetch_fred(series)
+    import requests
+    from datetime import date, timedelta
+    r = requests.get(FRED_API, params={"series_id": series, "api_key": key, "file_type": "json",
+                                       "observation_start": (date.today() - timedelta(days=FRED_HISTORY_DAYS)).isoformat()},
+                     timeout=15)
+    if not r.ok:
+        raise ValueError(f"FRED API HTTP {r.status_code}")
+    rows = []
+    for o in (r.json() or {}).get("observations") or []:
+        v = o.get("value")
+        if v in (None, "", "."):
+            continue
+        try:
+            rows.append((datetime.strptime(o["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc), float(v)))
+        except (KeyError, ValueError):
+            continue
+    if len(rows) < 2:
+        raise ValueError(f"Insufficient FRED history for {series}")
+    return rows
 
 
 def _spawn(target, name):
@@ -95,7 +128,7 @@ def _parallel_collect():
 
     def run(job):
         kind, sym = job
-        fn = engine.fetch_yahoo if kind == "y" else engine.fetch_fred
+        fn = engine.fetch_yahoo if kind == "y" else fetch_fred_api
         try:
             return job, fn(sym), None
         except Exception as e:  # kept and re-raised inside collect(), so its error messages are the original ones
