@@ -17,6 +17,7 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -83,6 +84,49 @@ def _persist(snapshot: dict) -> None:
         pass
 
 
+FETCH_WORKERS = 8
+
+
+def _spawn(target, name):
+    """Starts a background thread (a single seam, so tests can replace it without touching threading itself)."""
+    threading.Thread(target=target, name=name, daemon=True).start()
+
+
+def _parallel_build():
+    """Runs the original engine.build_snapshot() unchanged, with the downloads for every ticker done in parallel first
+    (with the engine's own fetch_series, Yahoo then Stooq), so a refresh finishes well inside the backend worker's
+    lifetime instead of fetching ~40 symbols one after another."""
+    symbols = [engine.CONFIG.get("benchmark", "QQQ")]
+    for s in engine.CONFIG["sectors"]:
+        for t in s["tickers"]:
+            if t not in symbols:
+                symbols.append(t)
+
+    def run(sym):
+        try:
+            return sym, engine.fetch_series(sym), None
+        except Exception as e:
+            return sym, None, e
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=FETCH_WORKERS) as pool:
+        results = {sym: (val, err) for sym, val, err in pool.map(run, symbols)}
+
+    def memo(sym):
+        val, err = results.get(sym, (None, None))
+        if err is not None:
+            raise err
+        return val if val is not None else orig(sym)
+    orig = engine.fetch_series
+    engine.fetch_series = memo
+    try:
+        snap = engine.build_snapshot()
+    finally:
+        engine.fetch_series = orig
+    failed = [s for s, (v, e) in results.items() if e is not None]
+    print(f"[AI_RADAR] fetched {len(symbols)} symbols in {time.time() - t0:.1f}s; failed: {failed or 'none'}", flush=True)
+    return snap
+
+
 def refresh_now() -> None:
     if not _refresh_lock.acquire(blocking=False):
         return  # a refresh is already running
@@ -90,7 +134,7 @@ def refresh_now() -> None:
         with _lock:
             _state["last_attempt"] = _now_iso()
         try:
-            snap = engine.build_snapshot()
+            snap = _parallel_build()
             _persist(snap)
             with _lock:
                 _state.update(snapshot=snap, status="LIVE", error=None)
@@ -129,7 +173,7 @@ def ensure_started() -> None:
         if cached:
             _state["snapshot"] = cached
             _state["status"] = "LIVE" if _cache_age() < REFRESH * 2 else "STALE"
-    threading.Thread(target=_worker, name="ai-radar-refresh", daemon=True).start()
+    _spawn(_worker, "ai-radar-refresh")
 
 
 def current_payload() -> dict:
@@ -148,7 +192,7 @@ def request_refresh() -> dict:
     if now - _last_manual < MANUAL_MIN_GAP:
         return {"ok": True, "message": f"Refreshed less than {MANUAL_MIN_GAP} seconds ago; showing the latest reading"}
     _last_manual = now
-    threading.Thread(target=refresh_now, daemon=True).start()
+    _spawn(refresh_now, "ai-radar-manual")
     return {"ok": True, "message": "Refresh started"}
 
 

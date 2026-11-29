@@ -18,6 +18,7 @@ import os
 import shutil
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -76,16 +77,62 @@ def _cache_age() -> float:
         return float("inf")
 
 
+FETCH_WORKERS = 8
+
+
+def _spawn(target, name):
+    """Starts a background thread (a single seam, so tests can replace it without touching threading itself)."""
+    threading.Thread(target=target, name=name, daemon=True).start()
+
+
+def _parallel_collect():
+    """Runs the original engine.collect() unchanged, but with its 34 downloads done in parallel first.
+
+    The original fetches one series after another, which can take minutes when FRED is slow; the backend's web
+    worker restarts every few minutes and would cut it off. Every series is downloaded with the engine's own
+    fetch_yahoo / fetch_fred, then collect() reads the results (or the same errors) from memory."""
+    jobs = [("y", s) for s in engine.YAHOO.values()] + [("f", s) for s in engine.FRED.values()]
+
+    def run(job):
+        kind, sym = job
+        fn = engine.fetch_yahoo if kind == "y" else engine.fetch_fred
+        try:
+            return job, fn(sym), None
+        except Exception as e:  # kept and re-raised inside collect(), so its error messages are the original ones
+            return job, None, e
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=FETCH_WORKERS) as pool:
+        results = {job: (val, err) for job, val, err in pool.map(run, jobs)}
+
+    def memo(kind):
+        def fetch(sym):
+            val, err = results[(kind, sym)]
+            if err is not None:
+                raise err
+            return val
+        return fetch
+    orig_y, orig_f = engine.fetch_yahoo, engine.fetch_fred
+    engine.fetch_yahoo, engine.fetch_fred = memo("y"), memo("f")
+    try:
+        payload = engine.collect()
+    finally:
+        engine.fetch_yahoo, engine.fetch_fred = orig_y, orig_f
+    failed = [f"{k}:{s}" for (k, s), (v, e) in results.items() if e is not None]
+    print(f"[FIN_RADAR] collected {len(jobs)} series in {time.time() - t0:.1f}s; failed: {failed or 'none'}", flush=True)
+    return payload
+
+
 def collect_now() -> None:
     if not _run_lock.acquire(blocking=False):
         return
     try:
         try:
-            payload = engine.collect()          # updates engine.CACHE and appends to the history, as the original
+            payload = _parallel_collect()       # engine.collect() updates engine.CACHE and appends to the history
             tmp = CACHE_FILE.with_suffix(".tmp")
             tmp.write_text(json.dumps(payload), encoding="utf-8")
             os.replace(tmp, CACHE_FILE)
         except Exception as e:
+            print(f"[FIN_RADAR] collection failed: {str(e)[:500]}", flush=True)
             with engine.LOCK:
                 engine.CACHE["error"] = str(e)[:800]
     finally:
@@ -115,7 +162,7 @@ def ensure_started() -> None:
         if cached:
             with engine.LOCK:
                 engine.CACHE["payload"] = cached
-    threading.Thread(target=_worker, name="financial-radar-collect", daemon=True).start()
+    _spawn(_worker, "financial-radar-collect")
 
 
 def current(force: bool = False):
@@ -124,7 +171,7 @@ def current(force: bool = False):
     ensure_started()
     if force and time.time() - _last_manual >= MANUAL_MIN_GAP and not _run_lock.locked():
         _last_manual = time.time()
-        threading.Thread(target=collect_now, daemon=True).start()
+        _spawn(collect_now, "financial-radar-manual")
     with engine.LOCK:
         payload = engine.CACHE.get("payload")
     if payload is None:

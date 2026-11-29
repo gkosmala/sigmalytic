@@ -61,7 +61,7 @@ def test_service_caches_reports_stale_and_throttles(monkeypatch, tmp_path):
     p = svc.current_payload()
     assert p["feed_status"] == "STALE" and "Not enough live constituents" in p["feed_error"] and p["snapshot"]
     # manual refresh is limited to one per minute
-    monkeypatch.setattr(svc.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: None})())
+    monkeypatch.setattr(svc, "_spawn", lambda target, name: None)
     assert svc.request_refresh()["message"] == "Refresh started"
     assert "less than 60 seconds" in svc.request_refresh()["message"]
 
@@ -83,3 +83,20 @@ def test_tab_sits_right_before_macro_radar_and_page_uses_platform_api():
     src = open(os.path.join(ROOT, "frontend", "app.py"), encoding="utf-8").read()
     i = src.index('    if tab == "ai_radar":')
     assert "if not tab_switched:" in src[i:i + 300] and 'Input("tab-ai_radar","n_clicks")' in src
+
+
+def test_ai_radar_downloads_run_in_parallel(monkeypatch, tmp_path):
+    monkeypatch.setenv("AI_RADAR_DATA_DIR", str(tmp_path))
+    eng = _patched_engine(monkeypatch)
+    fast = eng._get
+
+    def slow(url, timeout=15):
+        time.sleep(0.15)
+        return fast(url, timeout)
+    monkeypatch.setattr(eng, "_get", slow)
+    from backend import ai_radar_service
+    svc = importlib.reload(ai_radar_service)
+    t0 = time.time()
+    snap = svc._parallel_build()
+    assert len(snap["sectors"]) == 9 and time.time() - t0 < 3      # ~40 symbols x 0.15 s would take ~6 s serially
+    assert eng.fetch_series.__name__ == "fetch_series"

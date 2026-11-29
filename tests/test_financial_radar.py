@@ -51,7 +51,7 @@ def test_service_cache_stale_seed_and_throttle(monkeypatch, tmp_path):
     monkeypatch.setattr(eng, "fetch_text", _fake_fetch)
     from backend import financial_radar_service
     svc = importlib.reload(financial_radar_service)
-    monkeypatch.setattr(svc.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: None})())
+    monkeypatch.setattr(svc, "_spawn", lambda target, name: None)
     svc.ensure_started()
     seed_n = len(json.load(open(svc.SEED)))
     assert len(svc.history()) == seed_n                      # history seeded from the standalone radar
@@ -64,7 +64,7 @@ def test_service_cache_stale_seed_and_throttle(monkeypatch, tmp_path):
     code, body = svc.current()
     assert code == 200 and body["status"] == "STALE" and "Missing required feeds" in body["feed_error"]
     started = []
-    monkeypatch.setattr(svc.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: started.append(1)})())
+    monkeypatch.setattr(svc, "_spawn", lambda target, name: started.append(1))
     svc._last_manual = 0
     svc.current(force=True); svc.current(force=True)
     assert len(started) == 1                                  # one manual refresh per minute
@@ -83,3 +83,30 @@ def test_backend_routes_and_tab_order():
     app_src = open(os.path.join(ROOT, "frontend", "app.py"), encoding="utf-8").read()
     i = app_src.index('    if tab == "fin_radar":')
     assert "if not tab_switched:" in app_src[i:i + 300] and 'Input("tab-fin_radar","n_clicks")' in app_src
+
+
+def test_downloads_run_in_parallel_and_errors_match_the_original(monkeypatch, tmp_path):
+    monkeypatch.setenv("FIN_RADAR_DATA_DIR", str(tmp_path))
+    from backend import financial_radar_engine as eng
+
+    def slow(url, timeout=12):
+        time.sleep(0.25)
+        return _fake_fetch(url, timeout)
+    monkeypatch.setattr(eng, "fetch_text", slow)
+    from backend import financial_radar_service
+    svc = importlib.reload(financial_radar_service)
+    t0 = time.time()
+    p = svc._parallel_collect()
+    assert p["status"] == "LIVE" and time.time() - t0 < 4          # 34 x 0.25 s would take 8.5 s one after another
+    assert eng.fetch_yahoo.__name__ == "fetch_yahoo"               # original fetchers restored afterwards
+
+    def broken(url, timeout=12):
+        if "DGS30" in url:
+            raise OSError("FRED timeout")
+        return _fake_fetch(url, timeout)
+    monkeypatch.setattr(eng, "fetch_text", broken)
+    try:
+        svc._parallel_collect()
+        assert False, "should fail"
+    except RuntimeError as e:
+        assert str(e).startswith("Missing required feeds: DGS30") and "FRED DGS30: FRED timeout" in str(e)
