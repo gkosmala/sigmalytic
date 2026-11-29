@@ -33,6 +33,12 @@ CLOCK_OPTS = [
     {"label": "Lunar Time Cycle (Moon 73-97)", "value": "lunar_time_cycle"},
     {"label": "Lone Aviator (Mercury 12/18)", "value": "lone_aviator"},
 ]
+POLARITY_OPTS = [
+    {"label": "First turn is a HIGH", "value": "HIGH"},
+    {"label": "First turn is a LOW", "value": "LOW"},
+    {"label": "Anchor is a HIGH", "value": "ANCHOR_HIGH"},
+    {"label": "Anchor is a LOW", "value": "ANCHOR_LOW"},
+]
 CLOCK_COLORS = {"Saint Marie 2P": "#22c55e", "Saint Marie 1P": "#3b82f6", "MAM 2P": "#a855f7", "MAM 1P": "#06b6d4",
                 "Lunar Time Cycle": "#eab308", "Lone Aviator": "#f97316"}
 
@@ -87,8 +93,8 @@ def build_card(inp: dict, btn: dict, card) -> html.Div:
             field("End date", dcc.Input(id="aw-end", type="text", value="2027-06-01", style={**inp, "width": "110px"})),
             field("U.S. time zone", dcc.Dropdown(id="aw-tz", options=[{"label": z, "value": z} for z in ("Eastern", "Central", "Mountain", "Pacific")],
                                                  value="Eastern", clearable=False, style={**_DD, "width": "120px"})),
-            field("First turn", dcc.Dropdown(id="aw-pol", options=[{"label": x, "value": x} for x in ("HIGH", "LOW")], value="HIGH",
-                                             clearable=False, style={**_DD, "width": "90px"})),
+            field("Starting HIGH/LOW", dcc.Dropdown(id="aw-pol", options=POLARITY_OPTS, value="HIGH",
+                                                    clearable=False, style={**_DD, "width": "190px"})),
         ]),
         html.Div([
             field("Clocks", dcc.Checklist(id="aw-clocks", options=CLOCK_OPTS, value=[o["value"] for o in CLOCK_OPTS], inline=True,
@@ -107,7 +113,8 @@ def build_card(inp: dict, btn: dict, card) -> html.Div:
         ]),
         html.Details([
             html.Summary("Per-clock anchors and polarities (optional)", style={"fontSize": "11px", "color": MUTED, "cursor": "pointer"}),
-            _note("One line per clock: clock = YYYY-MM-DD HH:MM, HIGH|LOW. Clock names: saint_marie_2p, saint_marie_1p, mam_2p, "
+            _note("One line per clock: clock = YYYY-MM-DD HH:MM, then HIGH or LOW for the first turn, or ANCHOR HIGH / "
+                  "ANCHOR LOW when the anchor itself is that turn. Clock names: saint_marie_2p, saint_marie_1p, mam_2p, "
                   "mam_1p, lunar_time_cycle, lone_aviator. Clocks not listed use the anchor and first turn above."),
             dcc.Textarea(id="aw-anchors", placeholder="saint_marie_2p = 2026-04-07 16:00, LOW",
                          style={**inp, "width": "520px", "height": "70px"}),
@@ -154,8 +161,10 @@ def parse_anchor_lines(text: str):
         parts = [x.strip() for x in v.split(",")]
         if parts and parts[0]:
             anchors[k] = parts[0]
-        if len(parts) > 1 and parts[1].upper() in ("HIGH", "LOW"):
-            pols[k] = parts[1].upper()
+        if len(parts) > 1:
+            d = parts[1].upper().replace(" ", "_")
+            if d in ("HIGH", "LOW", "ANCHOR_HIGH", "ANCHOR_LOW"):
+                pols[k] = d
     return anchors, pols
 
 
@@ -204,9 +213,12 @@ def _clock_cols(rows):
 def render_clocks(p: dict):
     kids, all_rows = [], []
     sched = p["schedules"]
-    first = next((s for s in sched.values() if s.get("ok")), None)
-    if first:
-        kids.append(_note(first["polarity_note"]))
+    seen_notes = []
+    for s in sched.values():
+        if s.get("ok") and s["polarity_note"] not in seen_notes:
+            seen_notes.append(s["polarity_note"])
+    for n in seen_notes:
+        kids.append(_note(n))
     kids.append(_note("Hierarchy (article, Neighborhood Street House Number): Saint Marie 2P → Saint Marie 1P → Lunar "
                       "Time Cycle → Lone Aviator. MAM is a second paired structure studied alongside it."))
     if p.get("bars"):

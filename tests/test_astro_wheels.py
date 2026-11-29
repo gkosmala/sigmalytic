@@ -177,3 +177,28 @@ def test_endpoint_is_owner_gated_in_source():
     i = src.index('@app.post("/api/admin/astro-research/wheels")')
     block = src[i:i + 900]
     assert "require_admin" in block and "is_owner(_admin)" in block and "astro_wheels.run" in block
+
+
+def test_anchor_designation_flips_the_first_turn():
+    a = w.clock_schedule("lone_aviator", "2026-06-02 12:00", "2026-06-20", "Mountain", "ANCHOR_HIGH")
+    b = w.clock_schedule("lone_aviator", "2026-06-02 12:00", "2026-06-20", "Mountain", "LOW")
+    assert [r["polarity"] for r in a["rows"]] == [r["polarity"] for r in b["rows"]]
+    assert a["rows"][0]["polarity"] == "LOW" and "anchor is the HIGH" in a["polarity_note"]
+    assert "first projected turn is the LOW" in b["polarity_note"]
+
+
+def test_per_clock_anchor_lines_accept_anchor_designation():
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend"))
+    import astro_wheels_ui as ui
+    anchors, pols = ui.parse_anchor_lines("mam_1p = 2026-04-07 16:00, ANCHOR LOW\nlone_aviator = 2026-05-01, high")
+    assert anchors == {"mam_1p": "2026-04-07 16:00", "lone_aviator": "2026-05-01"}
+    assert pols == {"mam_1p": "ANCHOR_LOW", "lone_aviator": "HIGH"}
+
+
+def test_entered_moon_anchor_row_has_zero_increment_and_spy_note_only_for_spy():
+    res = w.cardinal_cross("moon", "2026-05-20", "2026-06-01", "Eastern", anchor_lon=116.6767)
+    assert res["rows"][0]["increment_deg"] == 0 and res["rows"][1]["increment_deg"] == 45
+    typed = w.run({"tool": "projector", "symbol": "", "manual_pivots": "2025-10-09, HIGH, 6764.58", "multiplier": 0.001})
+    assert typed["ok"] and typed["data_note"] == ""

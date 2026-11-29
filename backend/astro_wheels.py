@@ -153,8 +153,15 @@ def clock_schedule(clock: str, anchor: str, end: str, tz_label: str = "Eastern",
     f = _measure_fn(spec["measure"])
     base = f(a)
     steps = spec["steps"]
-    pol = str(first_polarity).upper()
-    pol = pol if pol in ("HIGH", "LOW") else "HIGH"
+    # "HIGH"/"LOW": the designation is the first projected turn. "ANCHOR_HIGH"/"ANCHOR_LOW": the anchor itself is that
+    # turn, so the first projected turn is the opposite. The article's wording allows either reading.
+    designation = str(first_polarity).upper().replace(" ", "_")
+    if designation not in ("HIGH", "LOW", "ANCHOR_HIGH", "ANCHOR_LOW"):
+        designation = "HIGH"
+    if designation.startswith("ANCHOR_"):
+        pol = "LOW" if designation == "ANCHOR_HIGH" else "HIGH"
+    else:
+        pol = designation
     rows: List[Dict[str, Any]] = []
     t, cum, k = a, 0, 0
     step_td = timedelta(hours=3 if spec["measure"] == "moon" else 6)
@@ -198,9 +205,13 @@ def clock_schedule(clock: str, anchor: str, end: str, tz_label: str = "Eastern",
         "ok": True, "clock": clock, "name": spec["name"], "role": spec["role"], "steps": list(steps),
         "measure": spec["measure"], "anchor_local": a.strftime("%Y-%m-%d %H:%M:%S"), "time_zone": tz.key,
         "anchor_lon_deg": round(base, 6), "master_note": spec["master_note"], "zone_note": ZONE_NOTES[spec["zone"]],
-        "tolerance_deg": tolerance_deg, "first_polarity": str(first_polarity).upper(),
-        "polarity_note": "The article: each schedule starts from a selected HIGH or LOW designation and alternates. "
-                         "Here the designation applies to the first projected turn.",
+        "tolerance_deg": tolerance_deg, "designation": designation,
+        "first_polarity": rows[0]["polarity"] if rows else pol,
+        "polarity_note": "The article: each schedule starts from a selected anchor and a starting HIGH or LOW designation, "
+                         "then alternates. The wording allows the designation to mean the anchor or the first projected "
+                         "turn; " + (f"here the anchor is the {designation[7:]}, so the first projected turn is the opposite."
+                                     if designation.startswith("ANCHOR_") else
+                                     f"here the first projected turn is the {designation}."),
         "frame_note": _frame_note(spec["measure"]), "rows": rows, "truncated": len(rows) >= max_rows,
     }
 
@@ -268,7 +279,7 @@ def cardinal_cross(body: str, anchor: str, end: str, tz_label: str = "Mountain",
             break
         t = hit
         loc = hit.astimezone(tz)
-        r = {"seq": len(rows) + 1, "increment_deg": step, "cumulative_deg": cum,
+        r = {"seq": len(rows) + 1, "increment_deg": step if cum > 0 else 0, "cumulative_deg": cum,
              f"target_{frame}_lon_deg": round(target, 6),
              "date_local": loc.strftime("%Y-%m-%d"), "time_local": loc.strftime("%H:%M:%S")}
         if body == "mercury":
@@ -598,6 +609,6 @@ def run(p: Dict[str, Any]) -> Dict[str, Any]:
             res["symbol"] = sym
             res["data_note"] = ("Alpaca has no SPX cash index or E-mini futures data; SPY is the ETF (about one tenth of SPX), "
                                 "so its multiplier scale differs from the article's SPX examples. Type SPX pivots by hand "
-                                "to reproduce the article exactly.") if sym in ("SPY", "") or not sym else ""
+                                "to reproduce the article exactly.") if sym == "SPY" else ""
         return res
     return {"ok": False, "error": f"Unknown tool '{tool}'."}
