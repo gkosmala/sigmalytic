@@ -138,7 +138,8 @@ class _DebugOnlyCORS(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response = await call_next(request)
         # /api/candles/SPY: the ES/SPX/VX terminal builds its level map from SPY's public daily and 5-minute bars.
-        if (request.url.path.startswith("/api/debug/") or request.url.path in ("/api/futures/intelligence", "/api/indices/spot", "/api/candles/SPY")) and request.method == "GET":
+        # /api/ai-radar/*: the AI Enterprise radar tab reads its finished, server-side readings from the browser.
+        if (request.url.path.startswith("/api/debug/") or request.url.path.startswith("/api/ai-radar/") or request.url.path in ("/api/futures/intelligence", "/api/indices/spot", "/api/candles/SPY")) and request.method == "GET":
             response.headers["Access-Control-Allow-Origin"] = "*"
         return response
 
@@ -1627,6 +1628,29 @@ def get_weis_wave_verdict(symbol: str):
         return result
     except Exception as e:
         return {"ok": False, "symbol": sym, "error": str(e)[:300]}
+
+
+# AI Enterprise Early Warning Radar: the scoring runs here (backend/ai_radar_engine.py); the browser only receives
+# finished readings, as in the standalone ai_radar_server.py.
+@app.get("/api/ai-radar/current")
+def ai_radar_current():
+    from fastapi.responses import JSONResponse
+    from backend import ai_radar_service
+    return JSONResponse(ai_radar_service.current_payload(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/ai-radar/refresh")
+def ai_radar_refresh():
+    from fastapi.responses import JSONResponse
+    from backend import ai_radar_service
+    return JSONResponse(ai_radar_service.request_refresh(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/ai-radar/history")
+def ai_radar_history(limit: int = 200):
+    from fastapi.responses import JSONResponse
+    from backend import ai_radar_service
+    return JSONResponse(ai_radar_service.history(limit), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/candles/{symbol}")

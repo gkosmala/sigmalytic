@@ -1,0 +1,15 @@
+{
+  "refresh_seconds": 300,
+  "benchmark": "QQQ",
+  "sectors": [
+    {"key":"COMPUTE","label":"AI Compute & Accelerators","short":"Compute","weight":15,"tickers":["NVDA","AMD","AVGO","MRVL","MU"]},
+    {"key":"CLOUD","label":"Cloud & Hyperscalers","short":"Cloud","weight":13,"tickers":["MSFT","AMZN","GOOGL","ORCL","META"]},
+    {"key":"MODELS","label":"Foundation Models & Platforms","short":"Models","weight":10,"tickers":["MSFT","GOOGL","META","AMZN","PLTR"]},
+    {"key":"SOFTWARE","label":"Enterprise Software & Agents","short":"Software","weight":12,"tickers":["MSFT","CRM","NOW","PLTR","ADBE"]},
+    {"key":"DATA","label":"Data Infrastructure","short":"Data","weight":10,"tickers":["ORCL","SNOW","DDOG","NET","MDB"]},
+    {"key":"CYBER","label":"Cybersecurity & Governance","short":"Cyber/Gov","weight":10,"tickers":["CRWD","PANW","FTNT","ZS","OKTA"]},
+    {"key":"POWER","label":"Power & Data Centers","short":"Power/DC","weight":12,"tickers":["VRT","ETN","CEG","VST","DLR","EQIX"]},
+    {"key":"CAPITAL","label":"AI Capital & Valuation","short":"Capital","weight":10,"tickers":["QQQ","IGV","ARKK","CLOU","WCLD"]},
+    {"key":"ADOPTION","label":"Adoption & Monetization","short":"Adoption","weight":8,"tickers":["CRM","NOW","ADBE","PLTR","IBM","ORCL"]}
+  ]
+}

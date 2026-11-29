@@ -11,9 +11,10 @@ def _app():
     return dash_app
 
 
-def test_tab_sits_right_after_heat_map():
+def test_tab_follows_heat_map_and_ai_radar():
     keys = [k for k, _ in _app().ALL_TABS]
-    assert keys.index("macro_radar") == keys.index("heatmap") + 1
+    i = keys.index("heatmap")
+    assert keys[i:i + 3] == ["heatmap", "ai_radar", "macro_radar"]
 
 
 def test_page_is_sandboxed_and_limited_to_its_sources():

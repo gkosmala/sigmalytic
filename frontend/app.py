@@ -115,6 +115,11 @@ except Exception:
     _macro_radar = None
 
 try:
+    import ai_radar_tab as _ai_radar
+except Exception:
+    _ai_radar = None
+
+try:
     from catalyst_engine_ui import render as _catalyst_render
 except Exception:
     _catalyst_render = None
@@ -11193,6 +11198,8 @@ if _horizonx is not None:
     _horizonx.register_route(server)      # HorizonX monitor page (sandboxed; shown in its tab's iframe)
 if _macro_radar is not None:
     _macro_radar.register_route(server)   # Macro Early Warning Radar page (sandboxed; shown in its tab's iframe)
+if _ai_radar is not None:
+    _ai_radar.register_route(server, BACKEND_HTTP)   # AI Enterprise radar dashboard (readings from the backend)
 
 
 @server.route("/cc-chart/<token>")
@@ -13185,6 +13192,7 @@ ALL_TABS = [
     ("futures",    "Futures Market Data"),
     ("es_terminal", "ES/SPX/VX Terminal"),
     ("heatmap",     "Heat Map"),
+    ("ai_radar",    "AI Radar"),
     ("macro_radar", "Macro Radar"),
     # ARCHIVED (later session, at explicit request): Radar Screen,
     # Intelligence Change Detector, and Scoreboard were removed from
@@ -13738,7 +13746,7 @@ app.clientside_callback(
             'tab-weis', 'tab-behavior', 'tab-import', 'tab-portfolio',
             'tab-journal', 'tab-billing', 'tab-preferences', 'tab-admin',
             'tab-status', 'tab-reports', 'tab-guide', 'tab-briefing', 'tab-broker_bi',
-            'tab-futures', 'tab-es_terminal', 'tab-horizonx', 'tab-macro_radar'
+            'tab-futures', 'tab-es_terminal', 'tab-horizonx', 'tab-macro_radar', 'tab-ai_radar'
         ];
         const index = buttons.indexOf(id);
         if (index < 0 || !arguments[index]) return dash_clientside.no_update;
@@ -13762,6 +13770,7 @@ app.clientside_callback(
     Input("tab-es_terminal","n_clicks"),
     Input("tab-horizonx","n_clicks"),
     Input("tab-macro_radar","n_clicks"),
+    Input("tab-ai_radar","n_clicks"),
     prevent_initial_call=True,
 )
 
@@ -14493,6 +14502,15 @@ def render_main(tab,live,candles,symbol,reports_refresh,weis_refresh,live_mode,t
                       style={"color": MUTED, "fontSize": "12px", "padding": "0 20px"}),
         ])
         return (loading, HIDDEN, no_update, no_update)
+
+    if tab == "ai_radar":
+        # The dashboard runs in an iframe and polls on its own; a price tick must not reload it.
+        if not tab_switched:
+            return no_update, no_update, no_update, no_update
+        if _ai_radar is None:
+            return (html.Div("The AI Radar module did not load.", style={"color": WHITE, "padding": "20px"}),
+                    HIDDEN, no_update, html.Div())
+        return _ai_radar.build_tab(WHITE, MUTED, BORDER), HIDDEN, no_update, html.Div()
 
     if tab == "macro_radar":
         # The radar runs in an iframe, refreshes its own data and keeps its own state; a price tick must not reload it.
