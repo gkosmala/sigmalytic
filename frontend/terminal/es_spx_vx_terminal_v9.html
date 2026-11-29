@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>v9 — /ES Futures (ESZ26) & SPX /VX Confluence Terminal — Nov 22–27, 2026 • Research Engine</title>
+  <title>v9 — /ES Futures & SPX /VX Confluence Terminal • Research Engine</title>
   <style>
     :root {
       --bg: #070b14;
@@ -245,12 +245,7 @@
 
   <!-- Day & Execution Framework Tabs -->
   <div class="tabs" id="dayTabs">
-    <button class="tab-btn active" data-tab="sun" onclick="selectTab('sun')">Sun Nov 22 (18:00 Globex Open)</button>
-    <button class="tab-btn" data-tab="mon" onclick="selectTab('mon')">Mon Nov 23</button>
-    <button class="tab-btn" data-tab="tue" onclick="selectTab('tue')">Tue Nov 24</button>
-    <button class="tab-btn" data-tab="wed" onclick="selectTab('wed')">Wed Nov 25 (Pre-Holiday)</button>
-    <button class="tab-btn" data-tab="thu" onclick="selectTab('thu')">Thu Nov 26 (Thanksgiving)</button>
-    <button class="tab-btn" data-tab="fri" onclick="selectTab('fri')">Fri Nov 27 (13:15 Early Close)</button>
+    <!-- Day tabs are built for the current week by buildWeek() below. -->
     <button class="tab-btn" data-tab="rules" onclick="selectTab('rules')">Execution &amp; Basis Rules</button>
   </div>
 
@@ -312,7 +307,7 @@
       </div>
       <div class="card" id="matrixCard">
         <h2>
-          <span id="matrixTitle">Sun Nov 22, 2026 — Session Timeline</span>
+          <span id="matrixTitle">Session Timeline</span>
           <span class="badge b-globex" id="dayBadge">GLOBEX OPEN 18:00 EST</span>
         </h2>
         <div class="table-wrap" style="max-height:420px">
@@ -354,7 +349,7 @@
             <ul>
               <li><strong>Rejection (fade):</strong> when /ES reaches a highlighted level and a 15m/1H candle wicks through on <strong>&lt;0.8x</strong> hourly volume, fade back toward the previous level.</li>
               <li><strong>Acceptance (breakout):</strong> when /ES closes a 15m/1H bar beyond the level on <strong>&gt;1.5x</strong> volume and holds on a retest, trade continuation to the next level.</li>
-              <li><strong>Holiday schedule:</strong> CME equity index futures halt at <strong>13:00 ET on Thu Nov 26</strong> (reopen 18:00 ET) and close early at <strong>13:15 ET on Fri Nov 27</strong>.</li>
+              <li id="holidayRule"><strong>Holiday schedule:</strong> no NYSE holiday or early close this week.</li>
             </ul>
           </div>
         </div>
@@ -581,41 +576,111 @@
   let LEVELS = [];
   let LEVEL_META = { ok: false, asOf: null, note: "Waiting for data" };
 
-  // Session timeline for the holiday week (times only, no price forecasts)
-  const SCHEDULE_DATA = {
-    sun: { title: "Sun Nov 22, 2026 — Session Timeline", badge: "GLOBEX OPEN 18:00 ET", rows: [
-      { est: "18:00", utc: "23:00", sess: "GLOBEX OPEN", note: "CME Globex opens for Monday's trade date. Compare first prints with Friday's close and range." },
-      { est: "19:00", utc: "00:00", sess: "GLOBEX ASIA", note: "Tokyo / Asia liquidity handover." },
-      { est: "20:15", utc: "01:15", sess: "GLOBEX / GTH", note: "Cboe SPX global trading hours (GTH) begin; overnight SPX options pricing." }]},
-    mon: { title: "Mon Nov 23, 2026 — Session Timeline", badge: "FULL RTH & GLOBEX", rows: [
-      { est: "03:00", utc: "08:00", sess: "EUROPE OPEN", note: "London / Eurex open." },
-      { est: "08:30", utc: "13:30", sess: "US PRE-MKT", note: "8:30 ET economic release window." },
-      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Cash SPX opens. Opening range and VWAP start building in the level map." },
-      { est: "10:00", utc: "15:00", sess: "RTH", note: "30-minute opening range complete." },
-      { est: "10:30", utc: "15:30", sess: "RTH IB CLOSE", note: "Initial balance (first hour) complete." },
-      { est: "16:00", utc: "21:00", sess: "RTH CLOSE", note: "Cash SPX close; SPX options settle 16:15." },
-      { est: "17:00", utc: "22:00", sess: "CME HALT", note: "Daily maintenance halt 17:00–18:00 ET.", halt: true }]},
-    tue: { title: "Tue Nov 24, 2026 — Session Timeline", badge: "FULL SESSION", rows: [
-      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Cash SPX opens." },
-      { est: "10:30", utc: "15:30", sess: "RTH IB CLOSE", note: "Initial balance complete." },
-      { est: "16:00", utc: "21:00", sess: "RTH CLOSE", note: "Cash SPX close." },
-      { est: "17:00", utc: "22:00", sess: "CME HALT", note: "Daily maintenance halt 17:00–18:00 ET.", halt: true }]},
-    wed: { title: "Wed Nov 25, 2026 — Session Timeline", badge: "PRE-HOLIDAY", rows: [
-      { est: "08:30", utc: "13:30", sess: "US PRE-MKT", note: "Pre-holiday economic releases." },
-      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Cash SPX opens; thinner pre-holiday liquidity likely after midday." },
-      { est: "16:00", utc: "21:00", sess: "RTH CLOSE", note: "Last full cash session before Thanksgiving." },
-      { est: "17:00", utc: "22:00", sess: "CME HALT", note: "Daily maintenance halt 17:00–18:00 ET.", halt: true }]},
-    thu: { title: "Thu Nov 26, 2026 — Thanksgiving", badge: "HALT 13:00 ET • REOPEN 18:00 ET", rows: [
-      { est: "00:00", utc: "05:00", sess: "GLOBEX HOLIDAY", note: "Holiday Globex session; US cash markets closed all day." },
-      { est: "13:00", utc: "18:00", sess: "CME HALT", note: "Equity index futures halt 13:00–18:00 ET.", halt: true },
-      { est: "18:00", utc: "23:00", sess: "GLOBEX REOPEN", note: "Globex reopens for Friday's trade date." }]},
-    fri: { title: "Fri Nov 27, 2026 — Early Close", badge: "EARLY CLOSE 13:15 ET", rows: [
-      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Shortened cash session opens (cash closes 13:00 ET)." },
-      { est: "13:00", utc: "18:00", sess: "RTH CLOSE", note: "Cash SPX early close." },
-      { est: "13:15", utc: "18:15", sess: "EARLY CLOSE", note: "CME /ES and /VX early close; closed until Sunday 18:00 ET.", halt: true }]}
+  // Session timeline for the CURRENT week (times only, no price forecasts). Rebuilt automatically each week.
+  // NYSE holidays and 1:00 p.m. ET early closes, from the NYSE hours & calendars page (2026–2028).
+  const NYSE_HOLIDAYS = {
+    "2026-01-01":"New Year's Day","2026-01-19":"Martin Luther King, Jr. Day","2026-02-16":"Washington's Birthday",
+    "2026-04-03":"Good Friday","2026-05-25":"Memorial Day","2026-06-19":"Juneteenth","2026-07-03":"Independence Day (observed)",
+    "2026-09-07":"Labor Day","2026-11-26":"Thanksgiving Day","2026-12-25":"Christmas Day",
+    "2027-01-01":"New Year's Day","2027-01-18":"Martin Luther King, Jr. Day","2027-02-15":"Washington's Birthday",
+    "2027-03-26":"Good Friday","2027-05-31":"Memorial Day","2027-06-18":"Juneteenth (observed)","2027-07-05":"Independence Day (observed)",
+    "2027-09-06":"Labor Day","2027-11-25":"Thanksgiving Day","2027-12-24":"Christmas Day (observed)",
+    "2028-01-17":"Martin Luther King, Jr. Day","2028-02-21":"Washington's Birthday","2028-04-14":"Good Friday",
+    "2028-05-29":"Memorial Day","2028-06-19":"Juneteenth","2028-07-04":"Independence Day","2028-09-04":"Labor Day",
+    "2028-11-23":"Thanksgiving Day","2028-12-25":"Christmas Day"
   };
+  const NYSE_EARLY_CLOSE = {
+    "2026-11-27":"day after Thanksgiving","2026-12-24":"Christmas Eve","2027-11-26":"day after Thanksgiving",
+    "2028-07-03":"day before Independence Day","2028-11-24":"day after Thanksgiving"
+  };
+  const CALENDAR_LAST_YEAR = 2028;
+  const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const ymd = (y,m,d) => `${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  function addDays(y,m,d,n){ const t=new Date(Date.UTC(y,m-1,d+n)); return {y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate(),wd:t.getUTCDay()}; }
+  function utcOf(day,hhmm){ // UTC wall time for an ET clock time on that date (EST/EDT handled)
+    const [h,mi]=hhmm.split(":").map(Number);
+    const t=(typeof etToUtc==="function")?etToUtc(day.y,day.m,day.d,h,mi):Date.UTC(day.y,day.m-1,day.d,h+5,mi);
+    return new Date(t).toISOString().slice(11,16);
+  }
+  function row(day,est,sess,note,halt){ return {est,utc:utcOf(day,est),sess,note,halt:!!halt}; }
 
-  let currentTab = "sun";
+  let SCHEDULE_DATA = {};
+  let WEEK_KEYS = [];
+  let WEEK_START = "";
+  function buildWeek(){
+    const now=new Date();
+    const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric",weekday:"short"}).formatToParts(now);
+    const g=t=>p.find(x=>x.type===t).value;
+    const wdNow=WD.indexOf(g("weekday"));
+    // The week runs Sunday (Globex open) to Friday. On Saturday, show the coming week.
+    const sun=addDays(+g("year"),+g("month"),+g("day"), wdNow===6 ? 1 : -wdNow);
+    const startKey=ymd(sun.y,sun.m,sun.d);
+    if(startKey===WEEK_START) return false;
+    WEEK_START=startKey; SCHEDULE_DATA={}; WEEK_KEYS=[];
+    const holidayNotes=[];
+    for(let i=0;i<6;i++){
+      const day=addDays(sun.y,sun.m,sun.d,i), key=ymd(day.y,day.m,day.d);
+      const next=addDays(day.y,day.m,day.d,1), nextKey=ymd(next.y,next.m,next.d);
+      const label=`${WD[day.wd]} ${MON[day.m-1]} ${day.d}`;
+      const hol=NYSE_HOLIDAYS[key], early=NYSE_EARLY_CLOSE[key], preHol=i>0&&i<5&&NYSE_HOLIDAYS[nextKey]&&next.wd>=1&&next.wd<=5;
+      let tab, badge, rows;
+      if(i===0){
+        tab=`${label} (18:00 Globex Open)`; badge="GLOBEX OPEN 18:00 ET";
+        rows=[row(day,"18:00","GLOBEX OPEN","CME Globex opens for Monday's trade date. Compare first prints with Friday's close and range."),
+              row(day,"19:00","GLOBEX ASIA","Tokyo / Asia liquidity handover."),
+              row(day,"20:15","GLOBEX / GTH","Cboe SPX global trading hours (GTH) begin; overnight SPX options pricing.")];
+      } else if(hol){
+        tab=`${label} (${hol.replace(/ \(observed\)/,"")})`; badge="NYSE CLOSED • CHECK CME HOLIDAY HOURS";
+        rows=[row(day,"00:00","GLOBEX HOLIDAY",`${hol}: U.S. cash markets (NYSE) are closed all day.`),
+              row(day,"09:30","NO RTH","No cash SPX session. CME equity index futures follow CME's holiday schedule for this day (trading may halt early or not open); check CME's holiday calendar.",true)];
+        holidayNotes.push(`<strong>${label}:</strong> NYSE closed (${hol}); check CME's holiday hours for /ES and /VX`);
+      } else if(early){
+        tab=`${label} (13:00 Early Close)`; badge="EARLY CLOSE 13:00 ET (NYSE)";
+        rows=[row(day,"09:30","RTH OPEN","Shortened cash session opens."),
+              row(day,"13:00","RTH CLOSE",`NYSE early close, ${early} (eligible options close at 13:15 ET).`),
+              row(day,"13:15","EARLY CLOSE","CME equity index futures typically close early around this time; confirm on CME's holiday calendar.",true)];
+        holidayNotes.push(`<strong>${label}:</strong> NYSE closes early at 13:00 ET (${early})`);
+      } else {
+        tab=label+(preHol?" (Pre-Holiday)":""); badge=preHol?"PRE-HOLIDAY":"FULL RTH & GLOBEX";
+        rows=[row(day,"03:00","EUROPE OPEN","London / Eurex open."),
+              row(day,"08:30","US PRE-MKT","8:30 ET economic release window."),
+              row(day,"09:30","RTH OPEN","Cash SPX opens. Opening range and VWAP start building in the level map."),
+              row(day,"10:00","RTH","30-minute opening range complete."),
+              row(day,"10:30","RTH IB CLOSE","Initial balance (first hour) complete."),
+              row(day,"16:00","RTH CLOSE",preHol?"Last cash session before the holiday; thinner liquidity likely after midday.":"Cash SPX close; SPX options settle 16:15."),
+              (i===5 ? row(day,"17:00","WEEKLY CLOSE","CME Globex weekly close; reopens Sunday 18:00 ET.",true)
+                     : row(day,"17:00","CME HALT","Daily maintenance halt 17:00–18:00 ET.",true))];
+      }
+      const k="d"+i;
+      SCHEDULE_DATA[k]={title:`${WD[day.wd]} ${MON[day.m-1]} ${day.d}, ${day.y} — Session Timeline`,badge,rows,tab,key};
+      WEEK_KEYS.push(k);
+    }
+    // Tabs
+    const bar=document.getElementById("dayTabs");
+    bar.querySelectorAll('.tab-btn[data-tab^="d"]').forEach(b=>b.remove());
+    const rulesBtn=bar.querySelector('[data-tab="rules"]');
+    for(const k of WEEK_KEYS){
+      const b=document.createElement("button");
+      b.className="tab-btn"; b.dataset.tab=k; b.textContent=SCHEDULE_DATA[k].tab;
+      b.addEventListener("click",()=>selectTab(k));
+      bar.insertBefore(b,rulesBtn);
+    }
+    const hr=document.getElementById("holidayRule");
+    if(hr){
+      const last=addDays(sun.y,sun.m,sun.d,5);
+      hr.innerHTML = sun.y>CALENDAR_LAST_YEAR
+        ? "<strong>Holiday schedule:</strong> the built-in NYSE calendar ends in "+CALENDAR_LAST_YEAR+"; check NYSE and CME holiday calendars."
+        : "<strong>Holiday schedule:</strong> "+(holidayNotes.length?holidayNotes.join("; ")+".":"no NYSE holiday or early close this week ("+MON[sun.m-1]+" "+sun.d+"–"+MON[last.m-1]+" "+last.d+").");
+    }
+    return true;
+  }
+  function todayTabKey(){
+    const wd=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short"}).format(new Date());
+    const i=WD.indexOf(wd);
+    return (i>=0&&i<=5) ? "d"+i : "d0";
+  }
+  let currentTab = "d0";
   let onlyAlerts = false;
   let ledger = [];
 
@@ -663,11 +728,15 @@
     renderMatrix();
   }
 
+  function markActiveTab() {
+    document.querySelectorAll("#dayTabs .tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === currentTab);
+    });
+  }
+
   function selectTab(tab) {
     currentTab = tab;
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.tab === tab);
-    });
+    markActiveTab();
     const matrixCard = document.getElementById("matrixCard");
     if (tab === "rules") {
       matrixCard.style.display = "none";
@@ -784,8 +853,9 @@
   function renderMatrix() {
     renderLevels();
     renderRings();
+    if (buildWeek()) { currentTab = todayTabKey(); markActiveTab(); }
     if (currentTab === "rules") return;
-    const data = SCHEDULE_DATA[currentTab];
+    const data = SCHEDULE_DATA[currentTab] || SCHEDULE_DATA["d0"];
     document.getElementById("matrixTitle").textContent = data.title;
     document.getElementById("dayBadge").textContent = data.badge;
     const tbody = document.getElementById("matrixBody");
@@ -1050,8 +1120,8 @@
     for(const [id,value] of Object.entries(SUNDAY_DEFAULTS)) document.getElementById(id).value=value;
     document.getElementById('syncVxSpot').checked=false;
     document.getElementById('feedMode').value='ES_PROXY';
-    currentTab='sun';
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='sun'));
+    currentTab=todayTabKey();
+    markActiveTab();
     document.getElementById('matrixCard').style.display='block';
     refreshAll();
   }

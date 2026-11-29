@@ -48,3 +48,9 @@ def test_render_main_does_not_rebuild_the_terminal_on_ticks():
 def test_backend_allows_browser_reads_of_spy_candles_only():
     src = open(os.path.join(ROOT, "backend", "main.py"), encoding="utf-8").read()
     assert '"/api/indices/spot", "/api/candles/SPY")' in src
+
+
+def test_day_tabs_follow_the_current_week():
+    html = open(os.path.join(ROOT, "frontend", "terminal", "es_spx_vx_terminal_v9.html"), encoding="utf-8").read()
+    assert "Nov 22" not in html and "function buildWeek()" in html
+    assert '"2026-11-26":"Thanksgiving Day"' in html and '"2026-12-24":"Christmas Eve"' in html
