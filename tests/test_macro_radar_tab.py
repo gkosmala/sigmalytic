@@ -11,10 +11,10 @@ def _app():
     return dash_app
 
 
-def test_tab_follows_heat_map_and_ai_radar():
+def test_tab_follows_heat_map_and_the_other_radars():
     keys = [k for k, _ in _app().ALL_TABS]
     i = keys.index("heatmap")
-    assert keys[i:i + 3] == ["heatmap", "ai_radar", "macro_radar"]
+    assert keys[i:i + 4] == ["heatmap", "fin_radar", "ai_radar", "macro_radar"]
 
 
 def test_page_is_sandboxed_and_limited_to_its_sources():

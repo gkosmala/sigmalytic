@@ -1,0 +1,85 @@
+"""Financial System Early Warning Radar: original server code runs unchanged on the backend; the service caches,
+marks stale readings, seeds history and throttles refresh; the tab sits right before AI Radar."""
+import datetime as dt
+import hashlib
+import importlib
+import json
+import math
+import os
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "frontend"))
+
+FRED_LEVEL = {"DGS2": 3.9, "DGS10": 4.4, "DGS30": 4.7, "FEDFUNDS": 3.9, "IORB": 3.9, "SOFR": 3.92, "WRESBAL": 3.2e6,
+              "WALCL": 6.6e6, "RRPONTSYD": 150.0, "WTREGEN": 8.5e5, "BAMLH0A0HYM2": 3.1, "BAMLC0A0CM": 0.85}
+
+
+def _fake_fetch(url, timeout=12):
+    if "finance.yahoo.com" in url:
+        sym = url.split("/chart/")[1].split("?")[0].replace("%5E", "^")
+        n, now, seed = 125, int(time.time()), sum(map(ord, sym))
+        closes = [100 * (1 + 0.01 * math.sin((i + seed) / 6.0)) for i in range(n)]
+        if sym == "^VIX":
+            closes = [17.0 + math.sin(i / 3) for i in range(n)]
+        return json.dumps({"chart": {"result": [{"timestamp": [now - 86400 * (n - i) for i in range(n)],
+                                                 "indicators": {"quote": [{"close": closes}], "adjclose": [{"adjclose": closes}]}}]}})
+    sid = url.split("id=")[1]
+    d0 = dt.date.today() - dt.timedelta(days=60)
+    return "observation_date," + sid + "\n" + "\n".join(f"{d0 + dt.timedelta(days=i)},{FRED_LEVEL[sid] * (1 + 0.001 * i)}" for i in range(60))
+
+
+def test_engine_is_the_original_server_file():
+    eng_src = open(os.path.join(ROOT, "backend", "financial_radar_engine.py"), "rb").read()
+    assert b"def score_payload(y,f):" in eng_src and b"PORT = 8795" in eng_src   # verbatim copy, unused HTTP parts kept
+
+
+def test_original_scoring_on_simulated_feeds(monkeypatch, tmp_path):
+    from backend import financial_radar_engine as eng
+    monkeypatch.setattr(eng, "fetch_text", _fake_fetch)
+    monkeypatch.setattr(eng, "HISTORY_FILE", str(tmp_path / "h.json"))
+    p = eng.collect()
+    assert p["status"] == "LIVE" and len(p["channels"]) == 18 and set(p["cores"]) >= {"Banking Core", "Credit Core"}
+    assert p["regime"] in ("Calm", "Friction", "Stress Building", "Risk-Off", "Systemic Stress")
+
+
+def test_service_cache_stale_seed_and_throttle(monkeypatch, tmp_path):
+    monkeypatch.setenv("FIN_RADAR_DATA_DIR", str(tmp_path))
+    from backend import financial_radar_engine as eng
+    monkeypatch.setattr(eng, "fetch_text", _fake_fetch)
+    from backend import financial_radar_service
+    svc = importlib.reload(financial_radar_service)
+    monkeypatch.setattr(svc.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: None})())
+    svc.ensure_started()
+    seed_n = len(json.load(open(svc.SEED)))
+    assert len(svc.history()) == seed_n                      # history seeded from the standalone radar
+    svc.collect_now()
+    code, body = svc.current()
+    assert code == 200 and body["status"] == "LIVE" and (tmp_path / "financial_radar_cache.json").exists()
+    assert len(svc.history()) == seed_n + 1
+    monkeypatch.setattr(eng, "fetch_text", lambda *a, **k: (_ for _ in ()).throw(OSError("blocked")))
+    svc.collect_now()
+    code, body = svc.current()
+    assert code == 200 and body["status"] == "STALE" and "Missing required feeds" in body["feed_error"]
+    started = []
+    monkeypatch.setattr(svc.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: started.append(1)})())
+    svc._last_manual = 0
+    svc.current(force=True); svc.current(force=True)
+    assert len(started) == 1                                  # one manual refresh per minute
+
+
+def test_backend_routes_and_tab_order():
+    src = open(os.path.join(ROOT, "backend", "main.py"), encoding="utf-8").read()
+    assert '@app.get("/api/financial-radar/current")' in src and '@app.get("/api/financial-radar/history")' in src
+    assert 'request.url.path.startswith("/api/financial-radar/")' in src
+    import app as dash_app
+    keys = [k for k, _ in dash_app.ALL_TABS]
+    assert keys.index("fin_radar") == keys.index("ai_radar") - 1
+    body = dash_app.server.test_client().get("/terminal/financial-radar").get_data(as_text=True)
+    assert "const FIN_RADAR_API='" + dash_app.BACKEND_HTTP.rstrip("/") + "/api/financial-radar';" in body
+    assert "__FIN_RADAR_API__" not in body and "fetch('/api/financial-radar" not in body
+    app_src = open(os.path.join(ROOT, "frontend", "app.py"), encoding="utf-8").read()
+    i = app_src.index('    if tab == "fin_radar":')
+    assert "if not tab_switched:" in app_src[i:i + 300] and 'Input("tab-fin_radar","n_clicks")' in app_src
