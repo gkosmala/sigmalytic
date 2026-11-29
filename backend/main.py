@@ -137,7 +137,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 class _DebugOnlyCORS(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response = await call_next(request)
-        if (request.url.path.startswith("/api/debug/") or request.url.path in ("/api/futures/intelligence", "/api/indices/spot")) and request.method == "GET":
+        # /api/candles/SPY: the ES/SPX/VX terminal builds its level map from SPY's public daily and 5-minute bars.
+        if (request.url.path.startswith("/api/debug/") or request.url.path in ("/api/futures/intelligence", "/api/indices/spot", "/api/candles/SPY")) and request.method == "GET":
             response.headers["Access-Control-Allow-Origin"] = "*"
         return response
 

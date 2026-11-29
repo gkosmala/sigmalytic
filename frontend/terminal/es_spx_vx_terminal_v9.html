@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>v9 — /ES Futures (ESZ26) & SPX /VX Confluence Terminal — Nov 22–27, 2026 • Research Engine</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #162033;
+      --panel-3: #0b1120;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #26334d;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --alert: #ef4444;
+      --gold: #eab308;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; line-height: 1.45; }
+    .container { max-width: 1480px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin-bottom: 16px; gap: 14px;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.01em; color: #fff; }
+    header .sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+    .clocks { display: flex; gap: 14px; flex-wrap: wrap; }
+    .clock-box {
+      background: var(--panel-3); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px; min-width: 130px;
+    }
+    .clock-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .clock-val { font-size: 0.98rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .session-pill { color: var(--ok); }
+
+    /* Top Control Strip */
+    .control-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+    }
+    .ctrl-group label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 5px; }
+    .ctrl-inline { display: flex; gap: 6px; align-items: center; }
+    input, select {
+      width: 100%; padding: 7px 10px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--panel-3); color: var(--text);
+      font-size: 0.88rem; font-variant-numeric: tabular-nums;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .btn {
+      padding: 7px 11px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-weight: 600; cursor: pointer;
+      font-size: 0.82rem; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary { background: var(--accent); color: #062033; border: none; font-weight: 700; }
+    .btn-primary:hover { filter: brightness(1.08); color: #062033; }
+    .btn-danger { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+    .btn-danger:hover { background: rgba(239,68,68,0.15); border-color: var(--alert); }
+    .implied-val {
+      font-size: 1.05rem; font-weight: 700; color: var(--ok);
+      background: var(--panel-3); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 6px; font-variant-numeric: tabular-nums;
+    }
+
+    /* Tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-weight: 600; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); border-color: #475569; }
+    .tab-btn.active {
+      background: var(--accent); color: #062033; border-color: var(--accent); font-weight: 700;
+    }
+
+    /* Layout Columns */
+    .main-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 1120px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 1rem; color: var(--accent);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Harmonic Matrix Table */
+    .table-wrap { overflow-x: auto; max-height: 680px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th {
+      position: sticky; top: 0; background: var(--panel-2); color: var(--muted);
+      text-align: left; padding: 9px 10px; font-size: 0.75rem; text-transform: uppercase;
+      letter-spacing: 0.04em; border-bottom: 1px solid var(--border); z-index: 2;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid rgba(51,65,85,0.45); vertical-align: middle; }
+    tr:hover td { background: rgba(56,189,248,0.04); }
+    tr.alert-row td { background: rgba(234,179,8,0.08); }
+    tr.halt-row td { background: rgba(239,68,68,0.08); color: #fca5a5; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 700;
+    }
+    .b-globex { background: rgba(129,140,248,0.18); color: #a5b4fc; border: 1px solid rgba(129,140,248,0.4); }
+    .b-rth { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .b-gth { background: rgba(56,189,248,0.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+    .b-halt { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
+    .b-hit { background: rgba(234,179,8,0.22); color: #fde047; border: 1px solid rgba(234,179,8,0.55); }
+    .b-magnet { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); }
+
+    /* Signal Engine & Ledger */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .regime-banner {
+      padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 700;
+      margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .regime-neutral { background: rgba(56,189,248,0.15); border: 1px solid var(--accent); color: #7dd3fc; }
+    .regime-dir { background: rgba(245,158,11,0.18); border: 1px solid var(--warn); color: #fcd34d; }
+    .sig-box {
+      background: var(--panel-3); border-left: 4px solid var(--ok); border-radius: 7px;
+      padding: 9px 11px; margin-bottom: 8px; font-size: 0.83rem;
+    }
+    .sig-box.warn { border-left-color: var(--warn); }
+    .sig-box.alert { border-left-color: var(--alert); }
+    .sig-meta { color: var(--muted); font-size: 0.75rem; margin-top: 3px; }
+
+    /* Execution Rules Panel */
+    .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .rule-block { background: var(--panel-3); border: 1px solid var(--border); border-radius: 9px; padding: 14px; }
+    .rule-block h3 { margin: 0 0 8px; font-size: 0.92rem; color: #fff; }
+    .rule-block ul { margin: 0; padding-left: 18px; color: #cbd5e1; font-size: 0.83rem; }
+    .rule-block li { margin-bottom: 6px; }
+
+    .ledger-row {
+      display: grid; grid-template-columns: 1.1fr 0.8fr 0.65fr 0.65fr 0.75fr auto;
+      gap: 6px; align-items: center; margin-bottom: 6px;
+    }
+    footer {
+      text-align: center; color: var(--muted); font-size: 0.78rem;
+      margin-top: 14px; padding: 10px;
+    }
+  
+/* v6 risk research */
+.risk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.risk-grid label{font-size:.76rem;color:var(--muted);display:block;margin-bottom:4px}
+.risk-grid input,.risk-grid select{width:100%}
+.risk-note{font-size:.78rem;color:var(--muted);margin:9px 0}
+.risk-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.risk-results{overflow-x:auto;margin-top:10px}
+.risk-results table{min-width:850px}
+.risk-results th,.risk-results td{padding:8px;text-align:right;border-bottom:1px solid var(--border)}
+.risk-results th:first-child,.risk-results td:first-child{text-align:left}
+.risk-warning{padding:10px;border:1px solid #a16207;border-radius:7px;color:#fde68a;background:#30240b;font-size:.81rem}
+.risk-status{font-size:.85rem;color:#cbd5e1;white-space:pre-wrap}
+.risk-help summary{cursor:pointer;color:var(--accent);font-weight:600}
+.risk-help code{font-size:.75rem;white-space:normal;overflow-wrap:anywhere}
+@media print{.card{break-inside:avoid;page-break-inside:avoid}.risk-results{overflow:visible}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>/ES Futures (ESZ26) &amp; SPX /VX Time-Price Confluence Terminal v9</h1>
+      <div class="sub">Hourly Ring Matrix that recalculates each session • Live /ES level map • ESZ26 front month</div>
+    </div>
+    <div class="clocks">
+      <div class="clock-box">
+        <div class="clock-label">Eastern Time (EST)</div>
+        <div class="clock-val" id="estClock">--:--:--</div>
+      </div>
+      <div class="clock-box">
+        <div class="clock-label">UTC Clock</div>
+        <div class="clock-val" id="utcClock">--:--:--</div>
+      </div>
+      <div class="clock-box">
+        <div class="clock-label">CME /ES Session</div>
+        <div class="clock-val session-pill" id="sessionStatus">GLOBEX / PRE-OPEN</div>
+      </div>
+    </div>
+  </header>
+
+  <div id="topBanner" style="background:#33280f;border:1px solid #8a6b1b;color:#fde68a;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px">CALIBRATION / MANUAL SCENARIO • Values are carried forward from the supplied v3 terminal and supplement, not independently verified live quotes. Turn on the live feed below to load /ES, cash SPX, spot VIX and front-month /VX from the Sigmalytic tastytrade feed.</div>
+  
+  <!-- Live Basis & Filter Strip -->
+  <div class="control-strip">
+    <div class="ctrl-group">
+      <label id="esPriceLabel">/ES Futures Price (Manual / Scenario)</label>
+      <div class="ctrl-inline">
+        <button class="btn" onclick="nudgeEs(-5)">-5</button>
+        <input id="esPrice" type="number" value="6935.00" step="0.25" oninput="refreshAll()" />
+        <button class="btn" onclick="nudgeEs(5)">+5</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <label id="esBasisLabel">ESZ26 / Cash SPX Basis (Pts)</label>
+      <div class="ctrl-inline">
+        <input id="esBasis" type="number" value="24.61" step="0.05" oninput="refreshAll()" />
+        <button class="btn" onclick="resetBasis()">Reset</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <label>Implied Cash SPX Equivalent</label>
+      <div class="implied-val" id="impliedSpx">6910.39</div>
+    </div>
+    <div class="ctrl-group">
+      <label>Alert Tolerance (± /ES Pts)</label>
+      <input id="alertTol" type="number" value="6.0" step="0.5" oninput="refreshAll()" />
+    </div>
+    <div class="ctrl-group">
+      <label>Level Map Filter</label>
+      <button class="btn" id="filterToggle" style="width:100%" onclick="toggleConfluenceFilter()">[ - ] Show Levels Near Price Only</button>
+    </div>
+  </div>
+
+  <!-- v5 operational controls: timers recalculate, they do not retrieve quotes -->
+  <div class="card" id="automationPanel" style="border-color:#36516a">
+    <h2>Automation &amp; Input Freshness <span class="badge b-gth">v5 • LOCAL BROWSER</span></h2>
+    <div class="control-strip" style="margin-bottom:8px;padding:10px">
+      <div class="ctrl-group"><label for="refreshInterval">Recalculate every</label><select id="refreshInterval"><option value="0">Off — input changes only</option><option value="5">5 seconds</option><option value="15" selected>15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></div>
+      <div class="ctrl-group"><label>Refresh calculations</label><button class="btn btn-primary" style="width:100%" id="refreshNowBtn" type="button">Refresh Now</button></div>
+      <div class="ctrl-group"><label>Last calculation</label><div class="implied-val" id="lastCalculated" style="font-size:.82rem">Not yet calculated</div></div>
+      <div class="ctrl-group"><label>Market-data connection</label><div class="implied-val" id="feedStatus" style="font-size:.82rem;color:#fbbf24">NOT CONNECTED • no live quotes</div></div>
+    </div>
+    <div class="control-strip" style="margin-bottom:8px;padding:10px">
+      <div class="ctrl-group"><label for="liveOn">Live feed (Sigmalytic / tastytrade)</label><select id="liveOn"><option value="on" selected>On — load live quotes</option><option value="off">Off — manual inputs only</option></select></div>
+      <div class="ctrl-group"><label for="liveEvery">Fetch quotes every</label><select id="liveEvery"><option value="5">5 seconds</option><option value="15" selected>15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></div>
+      <div class="ctrl-group"><label for="liveUrl">Backend address</label><input id="liveUrl" type="text" value="https://sigmalytic-backend.onrender.com" /></div>
+      <div class="ctrl-group"><label>Fetch now</label><button class="btn" style="width:100%" id="liveNowBtn" type="button">Get Live Quotes</button></div>
+    </div>
+    <div id="liveDetail" style="color:#cbd5e1;font-size:.79rem;line-height:1.7;margin-bottom:6px"></div>
+    <div id="freshnessSummary" style="color:#cbd5e1;font-size:.79rem;line-height:1.7" aria-live="polite"></div>
+    <div style="color:#94a3b8;font-size:.74rem;margin-top:8px">With the live feed on, /ES (front month), the ES/SPX basis, spot VIX and front-month /VX come from the Sigmalytic backend's tastytrade feed, and their age is measured from the quote time. IVR, the /VX M1–M2 spread, /VX % move, prior VIX close and VXX stay manual (the feed does not supply them to the browser yet). Typing in a live-fed box switches the live feed off so your value is kept. VIX/VXX and /VX are distinct instruments.</div>
+  </div>
+
+  <!-- Day & Execution Framework Tabs -->
+  <div class="tabs" id="dayTabs">
+    <button class="tab-btn active" data-tab="sun" onclick="selectTab('sun')">Sun Nov 22 (18:00 Globex Open)</button>
+    <button class="tab-btn" data-tab="mon" onclick="selectTab('mon')">Mon Nov 23</button>
+    <button class="tab-btn" data-tab="tue" onclick="selectTab('tue')">Tue Nov 24</button>
+    <button class="tab-btn" data-tab="wed" onclick="selectTab('wed')">Wed Nov 25 (Pre-Holiday)</button>
+    <button class="tab-btn" data-tab="thu" onclick="selectTab('thu')">Thu Nov 26 (Thanksgiving)</button>
+    <button class="tab-btn" data-tab="fri" onclick="selectTab('fri')">Fri Nov 27 (13:15 Early Close)</button>
+    <button class="tab-btn" data-tab="rules" onclick="selectTab('rules')">Execution &amp; Basis Rules</button>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left Column: Hourly Harmonic Matrix OR Execution Rules -->
+    <div>
+      <div class="card" id="levelCard">
+        <h2>
+          <span>Live /ES Level Map</span>
+          <span class="badge b-rth" id="levelBadge">WAITING FOR DATA</span>
+        </h2>
+        <div id="levelNote" style="color:var(--muted);font-size:.78rem;margin-bottom:8px">Levels come from SPY's real daily and 5-minute bars, converted to /ES with the live SPX/SPY ratio and the live ES − SPX basis. A level within the alert tolerance of live /ES is highlighted.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>Source</th>
+                <th>/ES</th>
+                <th>Cash SPX</th>
+                <th>SPY</th>
+                <th>Distance from live /ES</th>
+                <th>Alert (±Tol)</th>
+              </tr>
+            </thead>
+            <tbody id="levelBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="ringCard">
+        <h2>
+          <span id="ringTitle">Hourly Ring Matrix (auto-recalculated)</span>
+          <span class="badge b-globex" id="ringBadge">WAITING FOR DATA</span>
+        </h2>
+        <div class="control-strip" style="margin-bottom:10px;padding:10px">
+          <div class="ctrl-group"><label for="ringFast">Fast Ring speed (/ES pts per hour)</label><input id="ringFast" type="number" value="4.75" step="0.05" oninput="refreshAll()"/></div>
+          <div class="ctrl-group"><label for="ringSlow">Slow Rail speed (/ES pts per hour)</label><input id="ringSlow" type="number" value="0.62" step="0.01" oninput="refreshAll()"/></div>
+          <div class="ctrl-group"><label for="ringOffset">Slow Rail start above anchor (pts)</label><input id="ringOffset" type="number" value="7.48" step="0.01" oninput="refreshAll()"/></div>
+          <div class="ctrl-group"><label for="ringAnchor">Anchor (/ES) — blank = automatic</label><input id="ringAnchor" type="number" step="0.25" placeholder="auto: prior close" oninput="refreshAll()"/></div>
+        </div>
+        <div id="ringNote" style="color:var(--muted);font-size:.78rem;margin-bottom:8px"></div>
+        <div class="table-wrap" style="max-height:560px">
+          <table>
+            <thead>
+              <tr>
+                <th>ET Hour</th>
+                <th>UTC</th>
+                <th>Session</th>
+                <th>Fast Ring ↑</th>
+                <th>Fast Ring ↓</th>
+                <th>Slow Rail ↑</th>
+                <th>Slow Rail ↓</th>
+                <th>Confluence Alerts (±Tol)</th>
+              </tr>
+            </thead>
+            <tbody id="ringBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="matrixCard">
+        <h2>
+          <span id="matrixTitle">Sun Nov 22, 2026 — Session Timeline</span>
+          <span class="badge b-globex" id="dayBadge">GLOBEX OPEN 18:00 EST</span>
+        </h2>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead>
+              <tr>
+                <th>EST</th>
+                <th>UTC</th>
+                <th>CME Session</th>
+                <th>What happens</th>
+              </tr>
+            </thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Execution & Basis Framework (Always accessible below or focused on Rules tab) -->
+      <div class="card" id="frameworkCard">
+        <h2>
+          <span>/ES Futures (ESZ26) Time-Price Execution Framework</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-weight:400" id="frameworkCal">Levels update with the live feed</span>
+        </h2>
+        <div class="rules-grid">
+          <div class="rule-block">
+            <h3>1. Session-Open Protocol</h3>
+            <ul>
+              <li><strong>Globex open (Sunday 18:00 ET):</strong> compare the first /ES prints with the prior session's close in the level map.</li>
+              <li><strong>Gap rule:</strong> if /ES opens above the prior high and holds through the 19:00–20:00 ET Asia handover, buyers have initial control toward the next level above; below the prior low, sellers toward the next level below.</li>
+              <li><strong>Cash open (09:30 ET):</strong> the 30-minute opening range and VWAP join the level map as the session builds.</li>
+            </ul>
+          </div>
+          <div class="rule-block">
+            <h3>2. Nearest Live Levels</h3>
+            <ul id="nearestLevels"><li>Waiting for live data.</li></ul>
+          </div>
+          <div class="rule-block">
+            <h3>3. Order-Flow Confirmation at a Level</h3>
+            <ul>
+              <li><strong>Rejection (fade):</strong> when /ES reaches a highlighted level and a 15m/1H candle wicks through on <strong>&lt;0.8x</strong> hourly volume, fade back toward the previous level.</li>
+              <li><strong>Acceptance (breakout):</strong> when /ES closes a 15m/1H bar beyond the level on <strong>&gt;1.5x</strong> volume and holds on a retest, trade continuation to the next level.</li>
+              <li><strong>Holiday schedule:</strong> CME equity index futures halt at <strong>13:00 ET on Thu Nov 26</strong> (reopen 18:00 ET) and close early at <strong>13:15 ET on Fri Nov 27</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: 90-DTE SPX & /VX Premium Seller Signal Engine + Position Delta Ledger -->
+    <div>
+      <div class="card">
+        <h2>
+          <span>90-DTE SPX &amp; /VX Signal Engine</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn" onclick="saveSettings()">Save</button>
+            <button class="btn" onclick="resetSettings()">Defaults</button>
+          </div>
+        </h2>
+
+        <div id="regimeBanner" class="regime-banner regime-neutral">
+          <span id="regimeTitle">DELTA-NEUTRAL MODE</span>
+          <span id="regimeDetail">IVR 24% &gt; 20%</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:12px">
+          <div class="field">
+            <label>Current IVR (%)</label>
+            <input id="ivrNow" type="number" value="24" step="1" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>IVR Directional Trigger (≤)</label>
+            <input id="ivrThresh" type="number" value="20" step="1" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>Max Neutral Delta (±)</label>
+            <input id="maxDelta" type="number" value="5.0" step="0.5" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>Feed Mode</label>
+            <select id="feedMode" onchange="refreshAll()">
+              <option value="ES_PROXY">Sunday /ES Proxy (18:00+)</option>
+              <option value="CBOE_GTH">Cboe SPX GTH (20:15+)</option>
+              <option value="RTH_LIVE">RTH Cash &amp; Options</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Target Entry DTE</label>
+            <input id="entryDte" type="number" value="90" step="1" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>Mandatory Roll DTE (≤)</label>
+            <input id="rollDte" type="number" value="21" step="1" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>OTM Short Call Offset (SPX pts)</label>
+            <input id="strikeOffset" type="number" value="140" step="5" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>/VX Spike Trigger (%)</label>
+            <input id="vxSpikePct" type="number" value="5.0" step="0.5" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>/VX Front Month (M1)</label>
+            <input id="vxM1" type="number" value="16.85" step="0.05" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>/VX Intraday Move (%) <span style="color:#94a3b8">(observed or proxy)</span></label>
+            <input id="vxMove" type="number" value="1.8" step="0.1" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>/VX M1 - M2 Spread</label>
+            <input id="vxSpread" type="number" value="-0.55" step="0.05" oninput="refreshAll()" />
+          </div>
+          <div class="field">
+            <label>Target 90-DTE Short Strike</label>
+            <div class="implied-val" id="targetStrikeBox" style="font-size:0.88rem;padding:7px 9px">7050 SPX</div>
+          </div>
+        </div>
+
+        <div id="signalsContainer"></div>
+      </div>
+
+      <!-- Multi-Leg SPX & /VX Position Delta Ledger -->
+      <div class="card">
+        <h2>
+          <span>Multi-Leg Position Delta Ledger</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn" onclick="loadSampleBook()">Sample Book</button>
+            <button class="btn btn-danger" onclick="clearLedger()">Clear</button>
+          </div>
+        </h2>
+        <div style="display:flex;justify-content:space-between;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:10px;font-size:0.84rem">
+          <span>Net Portfolio Delta: <strong id="netDeltaDisplay" class="mono" style="color:var(--accent)">0.00</strong></span>
+          <span>Min Active DTE: <strong id="minDteDisplay" class="mono">--</strong></span>
+        </div>
+
+        <div id="ledgerList"></div>
+
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px">Add Leg (Instrument • Strike • Qty • DTE • Delta/Unit)</div>
+          <div class="ledger-row">
+            <select id="newInst">
+              <option value="SPX Call">SPX Call</option>
+              <option value="SPX Put">SPX Put</option>
+              <option value="/VX">/VX Fut</option>
+              <option value="/VXM">/VXM Micro</option>
+              <option value="/MES">/MES Micro</option>
+            </select>
+            <input id="newStrike" type="number" placeholder="Strike" value="7050" />
+            <input id="newQty" type="number" placeholder="Qty" value="-2" step="1" />
+            <input id="newDte" type="number" placeholder="DTE" value="88" step="1" />
+            <input id="newDelta" type="number" placeholder="Delta" value="0.22" step="0.01" />
+            <button class="btn btn-primary" onclick="addLeg()">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VXX / Spot VIX Backwardation & Contango Regime Monitor -->
+<div id="vxx-vix-regime-panel" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:16px; margin-top:16px; font-family:system-ui, -apple-system, sans-serif;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #1e293b; padding-bottom:8px;">
+    <h3 style="margin:0; font-size:15px; letter-spacing:0.5px; color:#f8fafc;">VXX vs. SPOT VIX — RELATIVE MOVE MONITOR</h3>
+    <span id="regime-badge" style="padding:4px 10px; border-radius:4px; font-weight:700; font-size:12px; background:#7f1d1d; color:#fecaca;">
+      REFERENCE DATA • NOT LIVE
+    </span>
+  </div>
+
+  <!-- Historical reference inputs supplied in supplement; not verified live prices -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px;">
+    <div>
+      <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:4px;">Prior Spot VIX Close</label>
+      <input type="number" id="prev-vix" value="28.44" step="0.01" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:6px; font-size:13px;">
+    </div>
+    <div>
+      <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:4px;">Current Spot VIX</label>
+      <input type="number" id="curr-vix" value="35.89" step="0.01" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:6px; font-size:13px;">
+    </div>
+    <div>
+      <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:4px;">Prior VXX Close ($)</label>
+      <input type="number" id="prev-vxx" value="23.83" step="0.01" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:6px; font-size:13px;">
+    </div>
+    <div>
+      <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:4px;">Current VXX ($)</label>
+      <input type="number" id="curr-vxx" value="27.31" step="0.01" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:6px; font-size:13px;">
+    </div>
+  </div>
+
+  <!-- Live Metrics Output -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; background:#020617; padding:12px; border-radius:6px; border:1px solid #1e293b;">
+    <div>
+      <div style="font-size:11px; color:#94a3b8;">Daily % Move (VIX vs VXX)</div>
+      <div id="pct-moves" style="font-size:14px; font-weight:700; margin-top:2px;">VIX: +26.20% | VXX: +14.60%</div>
+    </div>
+    <div>
+      <div style="font-size:11px; color:#94a3b8;">% Change Differential (VXX − VIX)</div>
+      <div id="pct-diff" style="font-size:14px; font-weight:700; margin-top:2px; color:#f87171;">-11.59% (VIX Surging Faster)</div>
+    </div>
+    <div>
+      <div style="font-size:11px; color:#94a3b8;">VXX / VIX Ratio & Direction</div>
+      <div id="ratio-status" style="font-size:14px; font-weight:700; margin-top:2px; color:#fbbf24;">0.76x ↓ (from 0.84x)</div>
+    </div>
+    <div>
+      <div style="font-size:11px; color:#94a3b8;">Point Spread (VXX − VIX)</div>
+      <div id="pt-spread" style="font-size:14px; font-weight:700; margin-top:2px;">-8.58 pts</div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0">
+    <label style="font-size:12px"><input type="checkbox" id="syncVxSpot" style="width:auto" /> Use Spot VIX percent move as /VX proxy</label>
+    <button class="btn" type="button" onclick="applySundayCalibration()">Sunday Globex Calibration</button>
+    <span id="linkStatus" style="font-size:11px;color:#fbbf24">Independent inputs; no live feed connected</span>
+  </div>
+  <div style="font-size:11px;color:#94a3b8;margin-bottom:10px">Proxy mode copies Spot VIX percent change to /VX move for scenario analysis only. It does not represent an observed futures price. VXX/VIX price ratios do not establish futures contango or backwardation; use the /VX M1 minus M2 spread for that classification.</div>
+  <!-- Actionable Signal Readout -->
+  <div id="regime-explanation" style="margin-top:10px; font-size:12px; line-height:1.45; color:#cbd5e1; background:#1e293b; padding:10px; border-radius:6px;">
+    <strong>Signal Readout:</strong> Historical reference readings are loaded. The VXX versus VIX relationship measures relative percentage moves, not the /VX futures term structure.
+  </div>
+</div>
+
+
+
+
+<section class="card" id="shortGammaResearch">
+ <h2>Short-Gamma Risk &amp; Strategy Backtesting Engine <span style="font-size:.72rem;color:var(--muted)">v6 • Historical options replay</span></h2>
+ <div class="risk-status" style="margin:12px 0;padding:15px;border-left:4px solid #eab308"><strong>Central research question</strong><p style="margin:8px 0 0;line-height:1.55">Can Sigmalytic identify conditions that justify reducing short-gamma exposure before a major adverse move, without sacrificing so much premium that the strategy becomes unprofitable?</p><p style="margin:8px 0 0;font-size:.9rem">Research objective: compare premium retention against tail losses, drawdown, hedging costs, and adjustment frequency across 30–180 DTE. Historical evidence is required before claiming improvement.</p></div>
+ <div class="risk-warning"><strong>Research-only:</strong> No live options data, predictive accuracy, or realized backtest performance is implied. Load actual timestamped SPX option-chain observations. No trades are placed. The existing November 2026 confluence matrix is not automatically applied to other historical dates.</div>
+ <h3 style="color:#eab308;margin-bottom:6px">1. Historical option data</h3>
+ <div class="risk-actions"><input type="file" id="riskCsv" accept=".csv,text/csv" style="max-width:400px"/><button class="btn" type="button" id="riskTemplate">Download CSV Template</button><button class="btn" type="button" id="riskClear">Clear Data</button></div>
+ <div class="risk-status" id="riskDataStatus">No historical option-chain data loaded. All performance outputs remain unavailable.</div>
+ <details class="risk-help"><summary>Required CSV schema, data integrity, and backtest assumptions</summary>
+ <p class="risk-note">One row per option contract per timestamp: <code>timestamp,expiry,strike,type,bid,ask,delta,underlying</code>. Optional: <code>vix,ivr,confluence,expected_move_4d</code>. Use ISO dates/times, C/P type, numeric strikes, prices in SPX index points, signed put delta, and one consistent timezone. Bid/ask are executable quote approximations, not guaranteed fills. Provide BOTH calls and puts across dates and expiries. Timestamp and expiry must parse as dates. Confluence is a precomputed 0–100 historical observation, never today's matrix projected backward. Expected move is a positive four-calendar-day SPX point estimate available at that timestamp. IVR and confluence must be point-in-time observations. No invented option prices or interpolated strikes are used. Missing marks invalidate a trade.</p>
+ </details>
+ <h3 style="color:#eab308;margin:16px 0 8px">2. Strategy configuration</h3>
+ <div class="risk-grid">
+ <div><label for="riskDte">Target entry DTE (30–180)</label><input id="riskDte" type="number" min="30" max="180" step="1" value="45"/></div>
+ <div><label for="riskDteTolerance">Maximum DTE mismatch (days)</label><input id="riskDteTolerance" type="number" min="0" max="30" value="7"/></div>
+ <div><label for="riskDelta">Target absolute delta / wing</label><input id="riskDelta" type="number" min="0.01" max="0.49" step="0.01" value="0.16"/></div>
+ <div><label for="riskDeltaTol">Maximum delta mismatch</label><input id="riskDeltaTol" type="number" min="0.01" max="0.20" step="0.01" value="0.05"/></div>
+ <div><label for="riskExitDte">Close at remaining DTE</label><input id="riskExitDte" type="number" min="0" max="179" value="21"/></div>
+ <div><label for="riskProfit">Profit-taking (% of credit)</label><input id="riskProfit" type="number" min="1" max="100" value="50"/></div>
+ <div><label for="riskLoss">Max loss (multiple of credit)</label><input id="riskLoss" type="number" min="0.1" max="20" step="0.1" value="2"/></div>
+ <div><label for="riskHedgeDelta">Net delta hedge trigger (shares / 1 lot)</label><input id="riskHedgeDelta" type="number" min="1" max="500" value="15"/></div>
+ <div><label for="riskVixJump">VIX rise from entry (%)</label><input id="riskVixJump" type="number" min="1" max="300" value="25"/></div>
+ <div><label for="riskConfluence">Historical confluence trigger (0–100)</label><input id="riskConfluence" type="number" min="0" max="100" value="75"/></div>
+ <div><label for="riskMove">Four-day expected move consumed (%)</label><input id="riskMove" type="number" min="1" max="400" value="80"/></div>
+ <div><label for="riskCost">Hedge transaction cost ($ per 100 SPX-equivalent units)</label><input id="riskCost" type="number" min="0" max="1000" step="1" value="5"/></div>
+ <div><label for="riskSlippage">Option slippage beyond bid/ask ($ per contract)</label><input id="riskSlippage" type="number" min="0" max="1000" value="0"/></div>
+ <div><label for="riskInterval">Entry spacing (calendar days)</label><input id="riskInterval" type="number" min="1" max="365" value="30"/></div>
+ </div>
+ <div class="risk-actions"><button class="btn btn-primary" type="button" id="riskRun">Run All Six Strategies</button><button class="btn" type="button" id="riskSweep">Compare DTE 30–180 (15-day steps)</button><button class="btn" type="button" id="riskExport" disabled>Export Results CSV</button></div>
+ <p class="risk-note">Historical replay selects actual option contracts nearest the target DTE and delta, enters at the quoted bid, marks short options at the quoted ask, and exits at the ask. One call and one put per strangle; 100× SPX multiplier. Hedging uses SPX-equivalent underlying units as a <strong>research proxy</strong>, not executable /ES or /MES futures fills. Results are per one-lot strangle, with no margin, financing, assignment, taxes, or overnight execution model.</p>
+ <h3 style="color:#eab308;margin:14px 0 8px">3. Comparative outcomes</h3>
+ <div id="riskOutput" class="risk-results"><div class="risk-status">Load historical data and run the test. No simulated or fabricated performance figures are shown.</div></div>
+ <p class="risk-note">Strategies: (A) unadjusted, (B) delta hedge, (C) volatility de-risk, (D) structural/expected-move de-risk, (E) combined guardrails, (F) credit-based stop/profit management. Guardrails close the whole strangle; delta hedging changes only the hedge proxy. Each strategy uses the same selected entries and marks. A DTE sweep changes entry expiration, not the historical data.</p>
+ <p class="risk-note">© 2026 Sigmalytic Quant Corporation™. Research framework and interface. No claim of guaranteed returns or predictive performance. Historical data rights remain with their respective owners.</p>
+</section>
+
+  <footer>
+    Quantitative Time-Price Matrix • ESZ26 Tick Size: 0.25 pts ($12.50) • <span id="footerFeed">Live feed off: manual scenario inputs</span>
+  </footer>
+</div>
+
+<script>
+  // Live levels (filled from real price history by the live-feed module): {name, source, spx, spy}
+  let LEVELS = [];
+  let LEVEL_META = { ok: false, asOf: null, note: "Waiting for data" };
+
+  // Session timeline for the holiday week (times only, no price forecasts)
+  const SCHEDULE_DATA = {
+    sun: { title: "Sun Nov 22, 2026 — Session Timeline", badge: "GLOBEX OPEN 18:00 ET", rows: [
+      { est: "18:00", utc: "23:00", sess: "GLOBEX OPEN", note: "CME Globex opens for Monday's trade date. Compare first prints with Friday's close and range." },
+      { est: "19:00", utc: "00:00", sess: "GLOBEX ASIA", note: "Tokyo / Asia liquidity handover." },
+      { est: "20:15", utc: "01:15", sess: "GLOBEX / GTH", note: "Cboe SPX global trading hours (GTH) begin; overnight SPX options pricing." }]},
+    mon: { title: "Mon Nov 23, 2026 — Session Timeline", badge: "FULL RTH & GLOBEX", rows: [
+      { est: "03:00", utc: "08:00", sess: "EUROPE OPEN", note: "London / Eurex open." },
+      { est: "08:30", utc: "13:30", sess: "US PRE-MKT", note: "8:30 ET economic release window." },
+      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Cash SPX opens. Opening range and VWAP start building in the level map." },
+      { est: "10:00", utc: "15:00", sess: "RTH", note: "30-minute opening range complete." },
+      { est: "10:30", utc: "15:30", sess: "RTH IB CLOSE", note: "Initial balance (first hour) complete." },
+      { est: "16:00", utc: "21:00", sess: "RTH CLOSE", note: "Cash SPX close; SPX options settle 16:15." },
+      { est: "17:00", utc: "22:00", sess: "CME HALT", note: "Daily maintenance halt 17:00–18:00 ET.", halt: true }]},
+    tue: { title: "Tue Nov 24, 2026 — Session Timeline", badge: "FULL SESSION", rows: [
+      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Cash SPX opens." },
+      { est: "10:30", utc: "15:30", sess: "RTH IB CLOSE", note: "Initial balance complete." },
+      { est: "16:00", utc: "21:00", sess: "RTH CLOSE", note: "Cash SPX close." },
+      { est: "17:00", utc: "22:00", sess: "CME HALT", note: "Daily maintenance halt 17:00–18:00 ET.", halt: true }]},
+    wed: { title: "Wed Nov 25, 2026 — Session Timeline", badge: "PRE-HOLIDAY", rows: [
+      { est: "08:30", utc: "13:30", sess: "US PRE-MKT", note: "Pre-holiday economic releases." },
+      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Cash SPX opens; thinner pre-holiday liquidity likely after midday." },
+      { est: "16:00", utc: "21:00", sess: "RTH CLOSE", note: "Last full cash session before Thanksgiving." },
+      { est: "17:00", utc: "22:00", sess: "CME HALT", note: "Daily maintenance halt 17:00–18:00 ET.", halt: true }]},
+    thu: { title: "Thu Nov 26, 2026 — Thanksgiving", badge: "HALT 13:00 ET • REOPEN 18:00 ET", rows: [
+      { est: "00:00", utc: "05:00", sess: "GLOBEX HOLIDAY", note: "Holiday Globex session; US cash markets closed all day." },
+      { est: "13:00", utc: "18:00", sess: "CME HALT", note: "Equity index futures halt 13:00–18:00 ET.", halt: true },
+      { est: "18:00", utc: "23:00", sess: "GLOBEX REOPEN", note: "Globex reopens for Friday's trade date." }]},
+    fri: { title: "Fri Nov 27, 2026 — Early Close", badge: "EARLY CLOSE 13:15 ET", rows: [
+      { est: "09:30", utc: "14:30", sess: "RTH OPEN", note: "Shortened cash session opens (cash closes 13:00 ET)." },
+      { est: "13:00", utc: "18:00", sess: "RTH CLOSE", note: "Cash SPX early close." },
+      { est: "13:15", utc: "18:15", sess: "EARLY CLOSE", note: "CME /ES and /VX early close; closed until Sunday 18:00 ET.", halt: true }]}
+  };
+
+  let currentTab = "sun";
+  let onlyAlerts = false;
+  let ledger = [];
+
+  function updateClocks() {
+    const now = new Date();
+    const estStr = now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour12: false });
+    const utcStr = now.toLocaleTimeString("en-GB", { timeZone: "UTC", hour12: false });
+    document.getElementById("estClock").textContent = estStr;
+    document.getElementById("utcClock").textContent = utcStr;
+
+    const estHour = parseInt(now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", hour12: false }), 10);
+    const estMin = parseInt(now.toLocaleTimeString("en-US", { timeZone: "America/New_York", minute: "2-digit" }), 10);
+    const day = now.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" });
+    const mins = estHour * 60 + estMin;
+
+    let status = "GLOBEX OVERNIGHT";
+    if (day === "Sat" || (day === "Fri" && mins >= 17 * 60) || (day === "Sun" && mins < 18 * 60)) {
+      status = "WEEKEND CLOSED";
+    } else if (mins >= 17 * 60 && mins < 18 * 60) {
+      status = "DAILY MAINT HALT";
+    } else if (day !== "Sun" && mins >= 9 * 60 + 30 && mins < 16 * 60 + 15) {
+      status = "CME / CBOE RTH LIVE";
+    } else if (mins >= 20 * 60 + 15 || mins < 9 * 60 + 25) {
+      status = "GLOBEX + CBOE GTH";
+    }
+    document.getElementById("sessionStatus").textContent = status;
+  }
+
+  function nudgeEs(delta) {
+    const el = document.getElementById("esPrice");
+    el.value = (parseFloat(el.value || 6935) + delta).toFixed(2);
+    refreshAll();
+  }
+
+  function resetBasis() {
+    document.getElementById("esBasis").value = "24.61";
+    refreshAll();
+  }
+
+  function toggleConfluenceFilter() {
+    onlyAlerts = !onlyAlerts;
+    document.getElementById("filterToggle").textContent = onlyAlerts
+      ? "[ + ] Showing Levels Near Price Only"
+      : "[ - ] Show Levels Near Price Only";
+    renderMatrix();
+  }
+
+  function selectTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+    const matrixCard = document.getElementById("matrixCard");
+    if (tab === "rules") {
+      matrixCard.style.display = "none";
+    } else {
+      matrixCard.style.display = "block";
+      renderMatrix();
+    }
+  }
+
+  function levelEs(l){ return l.spx + (parseFloat(document.getElementById("esBasis").value) || 0); }
+
+  function renderLevels(){
+    const body=document.getElementById("levelBody"); if(!body) return;
+    const liveEs=Number(document.getElementById("esPrice").value);
+    const tol=parseFloat(document.getElementById("alertTol").value) || 6.0;
+    const badge=document.getElementById("levelBadge");
+    if(!LEVELS.length){
+      body.innerHTML=`<tr><td colspan="7" style="color:var(--muted)">${LEVEL_META.note}</td></tr>`;
+      badge.textContent="NO LEVELS YET"; badge.className="badge b-halt";
+      document.getElementById("nearestLevels").innerHTML="<li>Waiting for live data.</li>";
+      return;
+    }
+    const rows=LEVELS.map(l=>({...l,es:levelEs(l)})).sort((x,y)=>y.es-x.es);
+    let above=null,below=null;
+    for(const r of rows){ if(r.es>=liveEs) above=r; else if(!below) below=r; }
+    let alerts=0;
+    body.innerHTML=rows.map(r=>{
+      const d=r.es-liveEs, hit=Math.abs(d)<=tol; if(hit) alerts++;
+      if(onlyAlerts && !hit) return "";
+      const tag = hit ? `<span class="badge b-hit">AT LEVEL (${d>=0?"+":""}${d.toFixed(2)})</span>`
+        : r===above ? `<span class="badge b-gth">NEXT ABOVE</span>` : r===below ? `<span class="badge b-globex">NEXT BELOW</span>` : `<span style="color:var(--muted)">—</span>`;
+      return `<tr class="${hit?"alert-row":""}"><td><strong>${r.name}</strong></td><td style="font-size:.78rem;color:#cbd5e1">${r.source}</td><td class="mono" style="color:#7dd3fc;font-weight:700">${r.es.toFixed(2)}</td><td class="mono">${r.spx.toFixed(2)}</td><td class="mono" style="color:var(--muted)">${r.spy!=null?r.spy.toFixed(2):"—"}</td><td class="mono" style="color:${d>=0?"#86efac":"#fca5a5"}">${d>=0?"+":""}${d.toFixed(2)}</td><td>${tag}</td></tr>`;
+    }).join("") || `<tr><td colspan="7" style="color:var(--muted)">No level within ±${tol} pts of live /ES. Turn off the filter to see all levels.</td></tr>`;
+    badge.textContent = alerts ? `${alerts} LEVEL${alerts>1?"S":""} WITHIN ±${tol}` : `LIVE • ${rows.length} LEVELS`;
+    badge.className = "badge " + (alerts ? "b-hit" : "b-rth");
+    const near=[above,below].filter(Boolean).map(r=>`<li><strong>${r.es.toFixed(2)}</strong> ${r===above?"above":"below"}: ${r.name} (${(r.es-liveEs>=0?"+":"")+(r.es-liveEs).toFixed(2)} pts)</li>`);
+    document.getElementById("nearestLevels").innerHTML = near.join("") + (LEVEL_META.asOf?`<li style="color:var(--muted)">Levels as of ${LEVEL_META.asOf}</li>`:"");
+  }
+
+  // ── Ring Matrix: anchored at the prior session's close (as /ES), re-anchored every Globex open (18:00 ET).
+  let DAILY_BARS = [];       // SPY daily bars from the live module
+  let SPX_SPY_RATIO = null;  // live SPX / SPY ratio from the live module
+  const ET_TZ = "America/New_York";
+  function etParts(d){const p=new Intl.DateTimeFormat("en-US",{timeZone:ET_TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,weekday:"short"}).formatToParts(d);const g=t=>p.find(x=>x.type===t).value;return {y:+g("year"),m:+g("month"),d:+g("day"),h:+g("hour")%24,min:+g("minute"),wd:g("weekday")};}
+  function etYmd(d){const p=etParts(d);return `${p.y}-${String(p.m).padStart(2,"0")}-${String(p.d).padStart(2,"0")}`;}
+  // UTC millis for a given ET wall-clock time (handles EST/EDT)
+  function etToUtc(y,m,d,h,mi){let t=Date.UTC(y,m-1,d,h,mi);for(let i=0;i<2;i++){const p=etParts(new Date(t));const diff=Date.UTC(p.y,p.m-1,p.d,p.h,p.min)-Date.UTC(y,m-1,d,h,mi);t-=diff;}return t;}
+  function sessionStart(now){
+    // Most recent 18:00 ET Globex open (none on Friday or Saturday evenings).
+    let t=now;
+    for(let k=0;k<8;k++){
+      const p=etParts(new Date(t));
+      const open=etToUtc(p.y,p.m,p.d,18,0);
+      if(open<=now && p.wd!=="Fri" && p.wd!=="Sat") return open;
+      t-=86400000;
+    }
+    return null;
+  }
+  function ringAnchor(start){
+    const manual=parseFloat(document.getElementById("ringAnchor").value);
+    const basis=parseFloat(document.getElementById("esBasis").value)||0;
+    if(Number.isFinite(manual)) return {es:manual,label:"manual anchor"};
+    if(!DAILY_BARS.length||!(SPX_SPY_RATIO>0)) return null;
+    const startDay=etYmd(new Date(start));
+    // last completed regular session on or before the session's start day
+    const bars=DAILY_BARS.filter(b=>etYmd(new Date(b.t))<=startDay);
+    const b=bars[bars.length-1]; if(!b) return null;
+    return {es:b.c*SPX_SPY_RATIO+basis,label:`SPY close ${etYmd(new Date(b.t))} ($${Number(b.c).toFixed(2)}) × SPX/SPY ${SPX_SPY_RATIO.toFixed(4)} + basis ${basis.toFixed(2)}`};
+  }
+  function sessLabel(h,wd){
+    if(h===17) return ["CME HALT","b-halt"];
+    if(h>=18||h<3) return ["GLOBEX ASIA","b-globex"];
+    if(h<8) return ["EUROPE","b-globex"];
+    if(h<9||(h===9)) return ["US PRE-MKT","b-gth"];
+    if(h<16) return ["RTH","b-rth"];
+    return ["POST-CLOSE","b-gth"];
+  }
+  function renderRings(){
+    const body=document.getElementById("ringBody"); if(!body) return;
+    const now=Date.now(), start=sessionStart(now), badge=document.getElementById("ringBadge");
+    const anc=start?ringAnchor(start):null;
+    if(!anc){body.innerHTML=`<tr><td colspan="8" style="color:var(--muted)">The ring matrix needs the prior close and one live SPX/SPY ratio (from the live feed and price history), or type an anchor above.</td></tr>`;badge.textContent="NO ANCHOR YET";badge.className="badge b-halt";document.getElementById("ringNote").textContent="";return;}
+    const fast=parseFloat(document.getElementById("ringFast").value)||0, slow=parseFloat(document.getElementById("ringSlow").value)||0, off=parseFloat(document.getElementById("ringOffset").value)||0;
+    const tol=parseFloat(document.getElementById("alertTol").value)||6;
+    const liveEs=Number(document.getElementById("esPrice").value);
+    const basis=parseFloat(document.getElementById("esBasis").value)||0;
+    // the prior close is the anchor itself, so it is not counted as a confluence level
+    const lv=(typeof LEVELS!=="undefined"?LEVELS:[]).map(l=>({name:l.name,es:l.spx+basis})).filter(l=>Math.abs(l.es-anc.es)>0.5);
+    const s0=etParts(new Date(start));
+    document.getElementById("ringTitle").textContent=`Hourly Ring Matrix — session opened ${s0.wd} ${s0.m}/${s0.d} 18:00 ET (auto-recalculated)`;
+    document.getElementById("ringNote").textContent=`Anchor ${anc.es.toFixed(2)} /ES (${anc.label}). Fast Ring ±${fast} pts/hr from the anchor; Slow Rail starts ${off} pts above the anchor and moves ±${slow} pts/hr. Re-anchors automatically at every 18:00 ET Globex open. Rule inferred from the v6 matrix; all four numbers are editable.`;
+    let rows="", alertsNow=0;
+    for(let i=0;i<=23;i++){
+      const t=start+i*3600000, p=etParts(new Date(t));
+      const [sess,cls]=sessLabel(p.h,p.wd);
+      const f1=anc.es+fast*i, f2=anc.es-fast*i, s1=anc.es+off+slow*i, s2=anc.es+off-slow*i;
+      const isNow=now>=t&&now<t+3600000;
+      const hits=[];
+      const lines=[["Fast ↑",f1],["Fast ↓",f2],["Slow ↑",s1],["Slow ↓",s2]];
+      if(isNow&&Number.isFinite(liveEs))for(const [n,v] of lines)if(Math.abs(v-liveEs)<=tol)hits.push(`${n} ↔ LIVE (${(v-liveEs>=0?"+":"")+(v-liveEs).toFixed(1)})`);
+      for(const [n,v] of lines)for(const l of lv)if(Math.abs(v-l.es)<=tol)hits.push(`${n} @ ${l.es.toFixed(0)} (${l.name})`);
+      if(i>0&&Math.abs(f1-s1)<=tol)hits.push(`RING CROSS ↑ (${Math.abs(f1-s1).toFixed(1)} pts)`);
+      if(i>0&&Math.abs(f2-s2)<=tol)hits.push(`RING CROSS ↓ (${Math.abs(f2-s2).toFixed(1)} pts)`);
+      if(isNow)alertsNow=hits.length;
+      if(onlyAlerts&&!hits.length&&!isNow)continue;
+      const cell=v=>`<td class="mono" style="font-weight:600;color:${Number.isFinite(liveEs)&&Math.abs(v-liveEs)<=tol&&isNow?"#fde047":"#cbd5e1"}">${v.toFixed(2)}</td>`;
+      rows+=`<tr class="${isNow?"alert-row":p.h===17?"halt-row":""}" ${isNow?'id="ringNow"':""}><td class="mono"><strong>${String(p.h).padStart(2,"0")}:00</strong> <span style="color:var(--muted);font-size:.72rem">${p.wd}</span>${isNow?' <span class="badge b-hit">NOW</span>':""}</td><td class="mono" style="color:var(--muted)">${new Date(t).toISOString().slice(11,16)}</td><td><span class="badge ${cls}">${sess}</span></td>${cell(f1)}${cell(f2)}${cell(s1)}${cell(s2)}<td>${hits.length?hits.map(h=>`<span class="badge b-hit" style="margin:1px 2px">${h}</span>`).join(" "):'<span style="color:var(--muted);font-size:.76rem">—</span>'}</td></tr>`;
+    }
+    body.innerHTML=rows;
+    badge.textContent=alertsNow?`${alertsNow} ALERT${alertsNow>1?"S":""} THIS HOUR`:"LIVE • RECALCULATED";
+    badge.className="badge "+(alertsNow?"b-hit":"b-rth");
+  }
+
+  function renderMatrix() {
+    renderLevels();
+    renderRings();
+    if (currentTab === "rules") return;
+    const data = SCHEDULE_DATA[currentTab];
+    document.getElementById("matrixTitle").textContent = data.title;
+    document.getElementById("dayBadge").textContent = data.badge;
+    const tbody = document.getElementById("matrixBody");
+    tbody.innerHTML = data.rows.map(r => {
+      let sessClass = "b-globex";
+      if (r.sess.includes("RTH")) sessClass = "b-rth";
+      else if (r.sess.includes("GTH")) sessClass = "b-gth";
+      if (r.halt || r.sess.includes("HALT") || r.sess.includes("CLOSE")) sessClass = r.sess.includes("RTH") ? "b-rth" : "b-halt";
+      return `<tr class="${r.halt?"halt-row":""}"><td class="mono"><strong>${r.est}</strong></td><td class="mono" style="color:var(--muted)">${r.utc}</td><td><span class="badge ${sessClass}">${r.sess}</span></td><td style="font-size:0.8rem;color:#cbd5e1">${r.note}</td></tr>`;
+    }).join("");
+  }
+
+  function renderLedger() {
+    const list = document.getElementById("ledgerList");
+    const rollDte = parseFloat(document.getElementById("rollDte").value) || 21;
+    let totalDelta = 0;
+    let minDte = null;
+
+    if (ledger.length === 0) {
+      list.innerHTML = `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">No open legs logged. Add a leg below or click <em>Sample Book</em>.</div>`;
+    } else {
+      list.innerHTML = ledger.map((leg, idx) => {
+        const legDelta = leg.qty * leg.delta;
+        totalDelta += legDelta;
+        if (minDte === null || leg.dte < minDte) minDte = leg.dte;
+        const rollWarn = leg.dte <= rollDte;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;background:var(--panel-3);border:1px solid ${rollWarn ? 'var(--alert)' : 'var(--border)'};border-radius:6px;padding:6px 9px;margin-bottom:5px;font-size:0.8rem">
+            <div>
+              <strong>${leg.qty > 0 ? "+" : ""}${leg.qty} ${leg.inst}</strong> @ <span class="mono">${leg.strike}</span>
+              <span style="color:${rollWarn ? '#fca5a5' : 'var(--muted)'};margin-left:6px">(${leg.dte} DTE${rollWarn ? " • ROLL" : ""})</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="mono" style="color:${legDelta >= 0 ? 'var(--ok)' : 'var(--warn)'}">Δ ${legDelta >= 0 ? "+" : ""}${legDelta.toFixed(2)}</span>
+              <button class="btn btn-danger" style="padding:2px 7px;font-size:0.74rem" onclick="removeLeg(${idx})">×</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("netDeltaDisplay").textContent = (totalDelta >= 0 ? "+" : "") + totalDelta.toFixed(2);
+    document.getElementById("minDteDisplay").textContent = minDte !== null ? `${minDte} DTE` : "--";
+    return { totalDelta, minDte };
+  }
+
+  function addLeg() {
+    const inst = document.getElementById("newInst").value;
+    const strike = parseFloat(document.getElementById("newStrike").value) || 0;
+    const qty = parseFloat(document.getElementById("newQty").value) || 0;
+    const dte = parseInt(document.getElementById("newDte").value, 10) || 90;
+    const delta = parseFloat(document.getElementById("newDelta").value) || 0;
+    if (qty === 0) return;
+    ledger.push({ inst, strike, qty, dte, delta });
+    saveSettings(true);
+    refreshAll();
+  }
+
+  function removeLeg(idx) {
+    ledger.splice(idx, 1);
+    saveSettings(true);
+    refreshAll();
+  }
+
+  function clearLedger() {
+    ledger = [];
+    saveSettings(true);
+    refreshAll();
+  }
+
+  function loadSampleBook() {
+    const impliedSpx = Math.round((parseFloat(document.getElementById("esPrice").value) || 6935) - (parseFloat(document.getElementById("esBasis").value) || 24.61));
+    ledger = [
+      { inst: "SPX Call", strike: impliedSpx + 140, qty: -4, dte: 88, delta: 0.22 },
+      { inst: "SPX Call", strike: impliedSpx + 90, qty: -2, dte: 19, delta: 0.31 },
+      { inst: "/VX", strike: 16.85, qty: -1, dte: 26, delta: -1.45 }
+    ];
+    saveSettings(true);
+    refreshAll();
+  }
+
+  function refreshAll() {
+    if (typeof syncVolatility === "function") syncVolatility(false);
+    if (typeof updateAutomationStatus === "function") updateAutomationStatus();
+    const esPrice = Number(document.getElementById("esPrice").value) || 6935.00;
+    const esBasis = parseFloat(document.getElementById("esBasis").value) || 24.61;
+    const impliedSpx = esPrice - esBasis;
+    document.getElementById("impliedSpx").textContent = impliedSpx.toFixed(2);
+
+    const strikeOffset = parseFloat(document.getElementById("strikeOffset").value) || 140;
+    const targetSpxStrike = Math.round((impliedSpx + strikeOffset) / 5) * 5;
+    document.getElementById("targetStrikeBox").textContent = `${targetSpxStrike} SPX (${(targetSpxStrike + esBasis).toFixed(0)} /ES)`;
+
+    renderMatrix();
+    const { totalDelta, minDte } = renderLedger();
+
+    // Signal Engine Evaluation
+    const ivrNow = parseFloat(document.getElementById("ivrNow").value) || 0;
+    const ivrThresh = parseFloat(document.getElementById("ivrThresh").value) || 20;
+    const maxDelta = parseFloat(document.getElementById("maxDelta").value) || 5.0;
+    const entryDte = parseInt(document.getElementById("entryDte").value, 10) || 90;
+    const rollDte = parseInt(document.getElementById("rollDte").value, 10) || 21;
+    const vxSpikePct = parseFloat(document.getElementById("vxSpikePct").value) || 5.0;
+    const vxM1 = parseFloat(document.getElementById("vxM1").value) || 16.85;
+    const vxMove = parseFloat(document.getElementById("vxMove").value) || 0;
+    const vxSpread = parseFloat(document.getElementById("vxSpread").value) || 0;
+    const feedMode = document.getElementById("feedMode").value;
+
+    const isDirectional = ivrNow <= ivrThresh;
+    const banner = document.getElementById("regimeBanner");
+    banner.className = "regime-banner " + (isDirectional ? "regime-dir" : "regime-neutral");
+    document.getElementById("regimeTitle").textContent = isDirectional
+      ? "DIRECTIONAL BIAS MODE"
+      : "DELTA-NEUTRAL GUARDRAIL";
+    document.getElementById("regimeDetail").textContent = `IVR ${ivrNow}% ${isDirectional ? "≤" : ">"} ${ivrThresh}%`;
+
+    const signals = [];
+
+    // 1. Delta & /VX Hedge Signal
+    if (!isDirectional && Math.abs(totalDelta) > maxDelta) {
+      const action = totalDelta > 0
+        ? "BUY /VX (or /VXM) to offset positive SPX delta drift"
+        : "SELL /VX (or /VXM) to neutralize excess negative delta";
+      signals.push({
+        cls: "alert",
+        title: `Delta Drift Breach: Net Δ ${totalDelta >= 0 ? "+" : ""}${totalDelta.toFixed(2)} exceeds ±${maxDelta.toFixed(1)}`,
+        meta: `Action: ${action}.`
+      });
+    } else if (isDirectional) {
+      signals.push({
+        cls: "warn",
+        title: `Directional Regime Active (IVR ${ivrNow}% ≤ ${ivrThresh}%): Neutral delta guardrail relaxed`,
+        meta: `Net Δ ${totalDelta >= 0 ? "+" : ""}${totalDelta.toFixed(2)} • Sell ${entryDte}-DTE OTM calls near ${targetSpxStrike} SPX aligned with trend.`
+      });
+    } else {
+      signals.push({
+        cls: "",
+        title: `Delta Neutral Balanced: Net Δ ${totalDelta >= 0 ? "+" : ""}${totalDelta.toFixed(2)} inside ±${maxDelta.toFixed(1)} band`,
+        meta: `Target ${entryDte}-DTE OTM short call zone: ${targetSpxStrike} SPX (${(targetSpxStrike + esBasis).toFixed(2)} /ES).`
+      });
+    }
+
+    // 2. Roll Window Signal
+    if (minDte !== null && minDte <= rollDte) {
+      signals.push({
+        cls: "alert",
+        title: `Mandatory Roll Trigger: Active leg at ${minDte} DTE (≤ ${rollDte} DTE threshold)`,
+        meta: `Roll out to ~${entryDte} DTE around ${targetSpxStrike} SPX to avoid final 3-week gamma acceleration.`
+      });
+    } else {
+      signals.push({
+        cls: "",
+        title: minDte !== null
+          ? `Lifecycle Healthy: Shortest leg at ${minDte} DTE (${minDte - rollDte} days to ${rollDte}-DTE roll)`
+          : `Ready for ${entryDte}-DTE Entry • Mandatory Roll set at ≤ ${rollDte} DTE`,
+        meta: `Sunday / Overnight Feed: ${feedMode === "ES_PROXY" ? "Using ESZ26 proxy (basis " + esBasis.toFixed(2) + ")" : feedMode}.`
+      });
+    }
+
+    // 3. /VX Term Structure & Spike Signal
+    if (Math.abs(vxMove) >= vxSpikePct || vxSpread > 0) {
+      signals.push({
+        cls: "alert",
+        title: `/VX Vol Alert: M1 ${vxM1.toFixed(2)} (${vxMove >= 0 ? "+" : ""}${vxMove.toFixed(1)}%) | M1–M2 Spread ${vxSpread >= 0 ? "+" : ""}${vxSpread.toFixed(2)}`,
+        meta: vxSpread > 0
+          ? "Backwardation detected (M1 > M2) — elevate /VX hedge priority & widen OTM call buffer."
+          : "Volatility spike threshold breached — check ESZ26 structural magnets before adjusting."
+      });
+    } else {
+      signals.push({
+        cls: "",
+        title: `/VX Stable: M1 ${vxM1.toFixed(2)} (${vxMove >= 0 ? "+" : ""}${vxMove.toFixed(1)}%) | Contango Spread ${vxSpread.toFixed(2)}`,
+        meta: "Normal contango carry supports 90-DTE short premium decay."
+      });
+    }
+
+    document.getElementById("signalsContainer").innerHTML = signals.map(s => `
+      <div class="sig-box ${s.cls}">
+        <div><strong>${s.title}</strong></div>
+        <div class="sig-meta">${s.meta}</div>
+      </div>
+    `).join("");
+  }
+
+  function saveSettings(silent = false) {
+    const ids = ["ringFast", "ringSlow", "ringOffset", "ringAnchor", "esPrice", "esBasis", "alertTol", "ivrNow", "ivrThresh", "maxDelta", "feedMode", "entryDte", "rollDte", "strikeOffset", "vxSpikePct", "vxM1", "vxMove", "vxSpread", "prev-vix", "curr-vix", "prev-vxx", "curr-vxx"];
+    const state = { ledger, syncVxSpot: document.getElementById("syncVxSpot").checked, refreshInterval: document.getElementById("refreshInterval").value };
+    ids.forEach(id => state[id] = document.getElementById(id).value);
+    localStorage.setItem("es_spx_vx_terminal_v5", JSON.stringify(state));
+    if (!silent) alert("Terminal settings and position ledger saved to browser storage.");
+  }
+
+  function loadSettings() {
+    const raw = localStorage.getItem("es_spx_vx_terminal_v5");
+    if (!raw) {
+      ledger = [];
+      return;
+    }
+    try {
+      const state = JSON.parse(raw);
+      Object.keys(state).forEach(k => {
+        if (k === "ledger") ledger = state.ledger || [];
+        else if (k === "refreshInterval") document.getElementById("refreshInterval").value = String(state[k]);
+        else if (k === "syncVxSpot") document.getElementById("syncVxSpot").checked = !!state[k];
+        else if (document.getElementById(k)) document.getElementById(k).value = state[k];
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function resetSettings() {
+    localStorage.removeItem("es_spx_vx_terminal_v5");
+    applySundayCalibration();
+    ledger = [];
+    document.getElementById("refreshInterval").value="15";
+    configureAutoRefresh();
+    refreshAll();
+  }
+
+
+  const SUNDAY_DEFAULTS = Object.freeze({esPrice:6935,esBasis:24.61,alertTol:6,ivrNow:24,ivrThresh:20,maxDelta:5,feedMode:'ES_PROXY',entryDte:90,rollDte:21,strikeOffset:140,vxSpikePct:5,vxM1:16.85,vxMove:1.8,vxSpread:-0.55,'prev-vix':28.44,'curr-vix':35.89,'prev-vxx':23.83,'curr-vxx':27.31});
+  let volatilitySyncBusy = false;
+  function numInput(id) { const n=Number(document.getElementById(id).value); return Number.isFinite(n)?n:NaN; }
+  function fmtVolPct(n) {return (n>=0?'+':'')+n.toFixed(2)+'%';}
+  function syncVolatility(fromSpot) {
+    if (volatilitySyncBusy) return;
+    volatilitySyncBusy = true;
+    try {
+      const prior=numInput('prev-vix'), current=numInput('curr-vix');
+      const pVxx=numInput('prev-vxx'), cVxx=numInput('curr-vxx');
+      const enabled=document.getElementById('syncVxSpot').checked;
+      const valid=[prior,current,pVxx,cVxx].every(n=>Number.isFinite(n)&&n>0);
+      const status=document.getElementById('linkStatus');
+      status.textContent=enabled?'PROXY LINK ON • /VX move follows Spot VIX %':'INDEPENDENT /VX INPUT • historical reference values';
+      document.getElementById('vxMove').readOnly=enabled;
+      document.getElementById('vxMove').style.borderColor=enabled?'#eab308':'';
+      if (!valid) {
+        document.getElementById('regime-badge').textContent='INVALID / MISSING INPUT';
+        document.getElementById('regime-explanation').textContent='Enter positive valid prices for both periods.';
+        return;
+      }
+      const vixPct=(current/prior-1)*100, vxxPct=(cVxx/pVxx-1)*100;
+      const diff=vxxPct-vixPct, ratio=cVxx/current, prevRatio=pVxx/prior;
+      if(enabled) document.getElementById('vxMove').value=vixPct.toFixed(2);
+      document.getElementById('pct-moves').textContent=`VIX: ${fmtVolPct(vixPct)} | VXX: ${fmtVolPct(vxxPct)}`;
+      const diffEl=document.getElementById('pct-diff');
+      diffEl.textContent=`${fmtVolPct(diff)} (VXX minus Spot VIX)`;
+      diffEl.style.color=diff<0?'#f87171':'#4ade80';
+      document.getElementById('ratio-status').textContent=`${ratio.toFixed(2)}x ${ratio>prevRatio?'↑':ratio<prevRatio?'↓':'→'} (from ${prevRatio.toFixed(2)}x)`;
+      document.getElementById('pt-spread').textContent=`${(cVxx-current)>=0?'+':''}${(cVxx-current).toFixed(2)} pts`;
+      const spread=numInput('vxSpread');
+      const badge=document.getElementById('regime-badge');
+      const term=Number.isFinite(spread)?(spread>0?'FUTURES BACKWARDATION':spread<0?'FUTURES CONTANGO':'FUTURES FLAT'):'FUTURES SPREAD UNKNOWN';
+      badge.textContent=term;
+      badge.style.background=spread>0?'#7f1d1d':spread<0?'#14532d':'#78350f';
+      badge.style.color=spread>0?'#fecaca':spread<0?'#bbf7d0':'#fde68a';
+      document.getElementById('regime-explanation').textContent=`Spot VIX ${fmtVolPct(vixPct)}; VXX ${fmtVolPct(vxxPct)}. Their move differential is ${fmtVolPct(diff)}. /VX M1 minus M2 = ${Number.isFinite(spread)?spread.toFixed(2):'N/A'}; this futures spread, not the VXX/VIX ratio, determines the displayed futures curve label. ${enabled?'The /VX percent move is a Spot VIX proxy, not a live futures reading.':'The /VX percent move is independently entered.'}`;
+    } finally {volatilitySyncBusy=false;}
+  }
+  function applySundayCalibration() {
+    for(const [id,value] of Object.entries(SUNDAY_DEFAULTS)) document.getElementById(id).value=value;
+    document.getElementById('syncVxSpot').checked=false;
+    document.getElementById('feedMode').value='ES_PROXY';
+    currentTab='sun';
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='sun'));
+    document.getElementById('matrixCard').style.display='block';
+    refreshAll();
+  }
+  ['prev-vix','curr-vix','prev-vxx','curr-vxx','vxSpread'].forEach(id=>document.getElementById(id).addEventListener('input',()=>refreshAll()));
+  document.getElementById('syncVxSpot').addEventListener('change',()=>refreshAll());
+  document.getElementById('vxMove').addEventListener('input',()=>{if(document.getElementById('syncVxSpot').checked) document.getElementById('syncVxSpot').checked=false;refreshAll();});
+
+  // v5: one calculation pathway for manual changes and scheduled recalculation.
+  // This does NOT fetch prices; never label locally entered values as LIVE.
+  const marketInputIds = ['esPrice','esBasis','ivrNow','vxM1','vxMove','vxSpread','prev-vix','curr-vix','prev-vxx','curr-vxx'];
+  const enteredAt = Object.create(null);
+  const sourceKind = Object.create(null);
+  const startupTime = Date.now();
+  for(const id of marketInputIds){enteredAt[id]=startupTime;sourceKind[id]='Historical default / saved input';}
+  let calculationTimer = null;
+  let lastCalculationAt = null;
+  function stampInput(id){
+    if(!marketInputIds.includes(id))return;
+    enteredAt[id]=Date.now();sourceKind[id]='Manual input';
+    if(id==='prev-vix'||id==='curr-vix'){
+      if(document.getElementById('syncVxSpot').checked){enteredAt.vxMove=Date.now();sourceKind.vxMove='Derived Spot VIX proxy';}
+    }
+  }
+  function ageText(ms){
+    const secs=Math.max(0,Math.floor(ms/1000));
+    return secs<60?`${secs}s`:secs<3600?`${Math.floor(secs/60)}m`:`${Math.floor(secs/3600)}h ${Math.floor(secs%3600/60)}m`;
+  }
+  function updateAutomationStatus(){
+    lastCalculationAt=Date.now();
+    const timeFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+    document.getElementById('lastCalculated').textContent=timeFmt.format(lastCalculationAt)+' ET';
+    const groups=[['ES / basis',['esPrice','esBasis']],['/VX futures',['vxM1','vxMove','vxSpread']],['Spot VIX / VXX',['prev-vix','curr-vix','prev-vxx','curr-vxx']],['IVR',['ivrNow']]];
+    const now=Date.now();
+    document.getElementById('freshnessSummary').textContent=groups.map(([label,ids])=>{
+      const newest=Math.max(...ids.map(id=>enteredAt[id]||startupTime));
+      const kinds=[...new Set(ids.map(id=>sourceKind[id]||'Historical default / saved input'))];
+      return `${label}: ${kinds.join(' + ')} • last entered ${ageText(now-newest)} ago`;
+    }).join('   |   ');
+  }
+  function configureAutoRefresh(){
+    if(calculationTimer!==null){clearInterval(calculationTimer);calculationTimer=null;}
+    const seconds=Number(document.getElementById('refreshInterval').value);
+    if(seconds>0)calculationTimer=setInterval(()=>refreshAll(),seconds*1000);
+  }
+  // Capture-phase input listeners record the source before inline oninput refresh handlers.
+  document.addEventListener('input',event=>{
+    if(event.target && event.target.id)stampInput(event.target.id);
+  },true);
+  document.getElementById('syncVxSpot').addEventListener('change',()=>{
+    if(document.getElementById('syncVxSpot').checked){
+      enteredAt.vxMove=Date.now();sourceKind.vxMove='Derived Spot VIX proxy';
+    } else {enteredAt.vxMove=Date.now();sourceKind.vxMove='Manual input / last value';}
+    refreshAll();
+  });
+  document.getElementById('refreshNowBtn').addEventListener('click',()=>refreshAll());
+  document.getElementById('refreshInterval').addEventListener('change',()=>{configureAutoRefresh();saveSettings(true);refreshAll();});
+  const originalSundayCalibration=applySundayCalibration;
+  applySundayCalibration=function(){
+    originalSundayCalibration();
+    for(const id of marketInputIds){enteredAt[id]=Date.now();sourceKind[id]='Historical Sunday calibration';}
+    updateAutomationStatus();
+  };
+  setInterval(updateClocks, 1000);
+  updateClocks();
+  loadSettings();
+  configureAutoRefresh();
+  refreshAll();
+
+// ───────── v7: live quotes from the Sigmalytic backend (read-only tastytrade feed) ─────────
+// Uses the two endpoints that allow browser access: /api/futures/intelligence and /api/indices/spot.
+// Fills /ES (front month), the ES - SPX basis, spot VIX and front-month /VX. Everything else stays manual.
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const LIVE_IDS=['esPrice','esBasis','curr-vix','vxM1'];
+  const STALE_MS=120000;
+  let timer=null, busy=false, applying=false;
+  const fmtTime=t=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true}).format(t)+' ET';
+  function setStatus(text,color){const el=$('feedStatus');el.textContent=text;el.style.color=color;}
+  function setBanner(live,text){
+    const b=$('topBanner');
+    if(live){b.style.background='#0f2e1d';b.style.borderColor='#166534';b.style.color='#bbf7d0';}
+    else{b.style.background='#33280f';b.style.borderColor='#8a6b1b';b.style.color='#fde68a';}
+    b.textContent=text;
+  }
+  // Build the level map from SPY's real bars, stored as cash-SPX equivalents (SPY x live SPX/SPY ratio).
+  const etDate=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(t));
+  const etHM=t=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(t));return Number(p.find(x=>x.type==='hour').value)%24*60+Number(p.find(x=>x.type==='minute').value);};
+  function buildLevels(daily,intra,spxLast){
+    const d=(daily&&daily.bars)||[], m=(intra&&intra.bars)||[];
+    if(d.length<2||!m.length||!Number.isFinite(spxLast))throw Error('not enough price history returned');
+    const today=etDate(Date.now());
+    // Cash SPX only trades 09:30–16:00 ET, so outside those hours compare it with SPY's last regular-session bar.
+    const nowHM=etHM(Date.now());
+    const rthBars=m.filter(x=>etHM(x.t)>=570&&etHM(x.t)<960);
+    const refBar=(nowHM>=570&&nowHM<960)?m[m.length-1]:(rthBars[rthBars.length-1]||m[m.length-1]);
+    const spyLast=Number(refBar.c), ratio=spxLast/spyLast;
+    const lastDay=etDate(d[d.length-1].t);
+    const cur=lastDay===today?d[d.length-1]:null;
+    const done=cur?d.slice(0,-1):d;
+    const prev=done[done.length-1], week=done.slice(-5);
+    const L=[];
+    const add=(name,source,spy)=>{if(Number.isFinite(spy))L.push({name,source,spy,spx:spy*ratio});};
+    add('Prior session high','SPY daily bar '+etDate(prev.t),prev.h);
+    add('Prior session low','SPY daily bar '+etDate(prev.t),prev.l);
+    add('Prior session close','SPY daily bar '+etDate(prev.t),prev.c);
+    add('5-session high','SPY daily bars, last 5 sessions',Math.max(...week.map(x=>x.h)));
+    add('5-session low','SPY daily bars, last 5 sessions',Math.min(...week.map(x=>x.l)));
+    const rth=m.filter(x=>etDate(x.t)===today&&etHM(x.t)>=570&&etHM(x.t)<960);
+    if(rth.length){
+      add("Today's open",'SPY first 5-minute bar today',Number(rth[0].o));
+      add("Today's high",'SPY 5-minute bars today',Math.max(...rth.map(x=>x.h)));
+      add("Today's low",'SPY 5-minute bars today',Math.min(...rth.map(x=>x.l)));
+      let pv=0,v=0;for(const x of rth){pv+=(x.h+x.l+x.c)/3*x.v;v+=x.v;}
+      if(v>0)add('VWAP (today)','SPY 5-minute bars, volume-weighted',pv/v);
+      const or=rth.filter(x=>etHM(x.t)<600);
+      if(or.length>=6){add('Opening range high','SPY first 30 minutes',Math.max(...or.map(x=>x.h)));add('Opening range low','SPY first 30 minutes',Math.min(...or.map(x=>x.l)));}
+    }
+    // keep levels distinct by at least 0.5 SPX points
+    L.sort((x,y)=>y.spx-x.spx);
+    const out=[];for(const l of L){const dup=out.find(o=>Math.abs(o.spx-l.spx)<0.5);if(dup){dup.name+=' / '+l.name;}else out.push(l);}
+    return {levels:out,ratio,spyLast,asOf:fmtTime(Date.parse(m[m.length-1].t)+5*60000)};
+  }
+  function setLive(id,value,quoteTime,kind){
+    $(id).value=value;
+    if(typeof enteredAt!=='undefined'){enteredAt[id]=quoteTime;sourceKind[id]=kind;}
+  }
+  async function getJson(url){
+    const r=await fetch(url,{cache:'no-store'});
+    if(!r.ok)throw Error(`${r.status} from ${url.replace(/^https?:\/\/[^/]+/,'')}`);
+    return r.json();
+  }
+  async function fetchLive(){
+    if(busy)return; busy=true;
+    const base=($('liveUrl').value||'').trim().replace(/\/+$/,'');
+    try{
+      const [fi,sp]=await Promise.all([getJson(base+'/api/futures/intelligence'),getJson(base+'/api/indices/spot')]);
+      const hist=Promise.all([getJson(base+'/api/candles/SPY?timeframe=1Day&limit=8'),getJson(base+'/api/candles/SPY?timeframe=5Min&limit=200')]).catch(e=>({error:e}));
+      const m=(fi&&fi.markets)||{};
+      const es=((m.ES||{}).contracts||[]).find(c=>Number.isFinite(Number(c.last_trade)));
+      const vx=((m.VX||{}).contracts||[]).find(c=>Number.isFinite(Number(c.last_trade)));
+      const ix=(sp&&sp.indices)||{};
+      const spx=ix.SPX&&Number.isFinite(Number(ix.SPX.last))?ix.SPX:null;
+      const vix=ix.VIX&&Number.isFinite(Number(ix.VIX.last))?ix.VIX:null;
+      if(!es){
+        // No fresh quote: CME daily halt (17:00–18:00 ET), weekend, or feed paused. Keep the last values.
+        const n=new Date(), hm=etHM(n), wd=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(n);
+        const why=(wd==='Sat'||(wd==='Fri'&&hm>=1020)||(wd==='Sun'&&hm<1080))?'weekend: CME reopens Sunday 18:00 ET':(hm>=1020&&hm<1080)?'CME daily halt 17:00–18:00 ET':'the feed has no fresh /ES quote right now';
+        setStatus('NO FRESH QUOTES • '+why,'#fbbf24');
+        setBanner(false,`NO FRESH QUOTES (${why}) • The terminal keeps the last prices it received. The level map still uses SPY's real price history with the last live SPX/SPY ratio. Quotes resume automatically.`);
+        $('footerFeed').textContent='Live feed on: waiting for fresh quotes ('+why+')';
+        const h0=await hist; let ratio=null;try{ratio=Number(localStorage.getItem('es_spx_vx_terminal_ratio'));}catch(e){}
+        if(h0&&h0.error){LEVEL_META={ok:false,asOf:null,note:'Price history is not reachable from the browser yet ('+(h0.error.message||h0.error)+'). Install apply_terminal_levels.py.'};}
+        else if(ratio>0){try{const m=(h0[1].bars||[]);const spxEq=Number(m[m.length-1].c)*ratio;const b=buildLevels(h0[0],h0[1],spxEq);LEVELS=b.levels;DAILY_BARS=h0[0].bars||[];SPX_SPY_RATIO=ratio;LEVEL_META={ok:true,asOf:b.asOf,note:''};}catch(e){LEVEL_META={ok:false,asOf:null,note:'Could not build levels: '+e.message};}}
+        else{LEVEL_META={ok:false,asOf:null,note:'Levels need one live SPX quote to set the SPX/SPY ratio. They will appear when quotes resume.'};}
+        refreshAll();
+        return;
+      }
+      applying=true;
+      const esPx=Number(es.last_trade), esT=Date.parse(es.received_at)||Date.now();
+      const sym=String(es.symbol||'/ES').split(':')[0];
+      setLive('esPrice',esPx.toFixed(2),esT,'Live '+sym);
+      $('esPriceLabel').textContent=`/ES Futures Price (LIVE ${sym})`;
+      if(spx){
+        const basis=esPx-Number(spx.last);
+        setLive('esBasis',basis.toFixed(2),Math.min(esT,Date.parse(spx.as_of)||esT),'Live (ES − cash SPX)');
+        $('esBasisLabel').textContent=`${sym.replace('/','')} / Cash SPX Basis (LIVE: SPX ${Number(spx.last).toFixed(2)})`;
+      }
+      if(vix)setLive('curr-vix',Number(vix.last).toFixed(2),Date.parse(vix.as_of)||Date.now(),'Live spot VIX');
+      if(vx)setLive('vxM1',Number(vx.last_trade).toFixed(2),Date.parse(vx.received_at)||Date.now(),'Live '+String(vx.symbol).split(':')[0]);
+      applying=false;
+      const times=[esT,spx&&Date.parse(spx.as_of),vix&&Date.parse(vix.as_of),vx&&Date.parse(vx.received_at)].filter(Number.isFinite);
+      const oldest=Math.min(...times), age=Date.now()-oldest;
+      const ent=es.entitlement||sp.entitlement||'unknown';
+      const stale=age>STALE_MS;
+      setStatus(`${stale?'STALE':'LIVE'} • tastytrade (${ent}) • ${fmtTime(oldest)}`,stale?'#fbbf24':'#4ade80');
+      setBanner(!stale,`${stale?'LIVE FEED STALE':'LIVE FEED'} • /ES, cash SPX, spot VIX and /VX front month from the Sigmalytic tastytrade feed (read-only, entitlement: ${ent}). ${stale?'The newest quotes are more than 2 minutes old (market closed or feed paused). ':''}The level map is built from SPY's real daily and 5-minute bars, converted to /ES live. IVR, the /VX spread and VXX remain manual inputs.`);
+      $('liveDetail').textContent=[`/ES ${sym} ${esPx.toFixed(2)}`,spx?`SPX ${Number(spx.last).toFixed(2)}`:'SPX unavailable',spx?`basis ${(esPx-Number(spx.last)).toFixed(2)}`:null,vix?`VIX ${Number(vix.last).toFixed(2)}`:'VIX unavailable',vx?`/VX ${String(vx.symbol).split(':')[0]} ${Number(vx.last_trade).toFixed(2)}`:'/VX unavailable',`fetched ${fmtTime(Date.now())}`].filter(Boolean).join('  •  ');
+      $('footerFeed').textContent=`Live feed on: Sigmalytic / tastytrade (${ent})`;
+      const h=await hist;
+      if(h&&h.error){
+        LEVEL_META={ok:false,asOf:null,note:'Price history is not reachable from the browser yet ('+(h.error.message||h.error)+'). The backend update that allows it (apply_terminal_levels.py) needs to be installed. Live prices above still work.'};
+      }else if(!spx){
+        // Cash SPX does not trade overnight: keep the last basis and use the last live SPX/SPY ratio.
+        let ratio=null;try{ratio=Number(localStorage.getItem('es_spx_vx_terminal_ratio'));}catch(e){}
+        $('esBasisLabel').textContent='ESZ26 / Cash SPX Basis (last value: cash SPX not trading now)';
+        if(ratio>0){try{const m=(h[1].bars||[]);const rth=m.filter(x=>etHM(x.t)>=570&&etHM(x.t)<960);const ref=rth[rth.length-1]||m[m.length-1];const b=buildLevels(h[0],h[1],Number(ref.c)*ratio);LEVELS=b.levels;DAILY_BARS=h[0].bars||[];SPX_SPY_RATIO=ratio;LEVEL_META={ok:true,asOf:b.asOf,note:''};}catch(e){LEVEL_META={ok:false,asOf:null,note:'Could not build levels: '+e.message};}}
+        else LEVEL_META={ok:false,asOf:null,note:'Levels need one live cash SPX quote (09:30–16:00 ET) to set the SPX/SPY ratio.'};
+      }else if(spx){
+        try{const b=buildLevels(h[0],h[1],Number(spx.last));LEVELS=b.levels;DAILY_BARS=h[0].bars||[];SPX_SPY_RATIO=b.ratio;LEVEL_META={ok:true,asOf:b.asOf,note:''};
+          try{localStorage.setItem('es_spx_vx_terminal_ratio',String(b.ratio));}catch(e){}
+          $('frameworkCal').textContent=`Levels from SPY bars × live SPX/SPY ratio ${b.ratio.toFixed(4)} + live basis`;}
+        catch(e){LEVEL_META={ok:false,asOf:null,note:'Could not build levels: '+e.message};}
+      }
+      refreshAll();
+    }catch(err){
+      applying=false;
+      setStatus('ERROR • '+String(err.message||err).slice(0,80),'#f87171');
+      setBanner(false,`LIVE FEED NOT AVAILABLE • ${err.message||err}. The terminal is showing the last values it has (manual or last live). Check the backend address and your internet connection, then press Get Live Quotes.`);
+      $('footerFeed').textContent='Live feed error: showing last values';
+    }finally{busy=false;}
+  }
+  function stop(reason){
+    if(timer!==null){clearInterval(timer);timer=null;}
+    setStatus(reason||'LIVE FEED OFF • manual inputs','#fbbf24');
+    setBanner(false,'CALIBRATION / MANUAL SCENARIO • The live feed is off, so all prices are manual or saved inputs, not live quotes. Turn the live feed on to load /ES, cash SPX, spot VIX and front-month /VX.');
+    $('footerFeed').textContent='Live feed off: manual scenario inputs';
+    $('esPriceLabel').textContent='/ES Futures Price (Manual / Scenario)';
+    $('esBasisLabel').textContent='ESZ26 / Cash SPX Basis (Pts)';
+  }
+  function start(){
+    if(timer!==null)clearInterval(timer);
+    fetchLive();
+    timer=setInterval(fetchLive,(Number($('liveEvery').value)||15)*1000);
+  }
+  function apply(){
+    try{localStorage.setItem('es_spx_vx_terminal_v7_live',JSON.stringify({on:$('liveOn').value,every:$('liveEvery').value,url:$('liveUrl').value}));}catch(e){}
+    if($('liveOn').value==='on')start();else stop();
+  }
+  // Typing in a live-fed box keeps the typed value: the live feed switches off.
+  document.addEventListener('input',e=>{
+    if(applying||!e.isTrusted||!e.target||!LIVE_IDS.includes(e.target.id))return;
+    if($('liveOn').value==='on'){$('liveOn').value='off';apply();setStatus('LIVE FEED OFF • you entered a value manually','#fbbf24');}
+  },true);
+  const _nudge=window.nudgeEs;
+  window.nudgeEs=function(d){if($('liveOn').value==='on'){$('liveOn').value='off';apply();}_nudge(d);};
+  ['liveOn','liveEvery'].forEach(id=>$(id).addEventListener('change',apply));
+  $('liveUrl').addEventListener('change',apply);
+  $('liveNowBtn').addEventListener('click',()=>{if($('liveOn').value!=='on'){$('liveOn').value='on';}apply();});
+  try{const st=JSON.parse(localStorage.getItem('es_spx_vx_terminal_v7_live')||'null');if(st){if(st.on)$('liveOn').value=st.on;if(st.every)$('liveEvery').value=st.every;if(st.url)$('liveUrl').value=st.url;}}catch(e){}
+  apply();
+})();
+
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+let chain=[], lastResults=[], runLabel='';
+const req=['timestamp','expiry','strike','type','bid','ask','delta','underlying'];
+const num=(id)=>Number($(id).value);
+const day=86400000;
+function parseCsv(text){
+  const lines=[];let row=[],field='',quoted=false;
+  for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}else if(c===','&&!quoted){row.push(field);field='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);field='';if(row.some(v=>v.trim()))lines.push(row);row=[];}else field+=c;}
+  if(quoted)throw Error('Unclosed quoted CSV field');row.push(field);if(row.some(v=>v.trim()))lines.push(row);
+  if(!lines.length)throw Error('Empty CSV');let heads=lines.shift().map(x=>x.trim().toLowerCase().replace(/^\ufeff/,''));
+  for(const h of req)if(!heads.includes(h))throw Error('Missing column: '+h);
+  let parsed=[],invalid=0;
+  for(let i=0;i<lines.length;i++){
+    const raw=Object.fromEntries(heads.map((h,j)=>[h,(lines[i][j]||'').trim()]));
+    const t=Date.parse(raw.timestamp),e=Date.parse(raw.expiry+'T23:59:59Z');
+    const r={t,e,ts:raw.timestamp,expiry:raw.expiry,strike:Number(raw.strike),type:raw.type.toUpperCase(),bid:Number(raw.bid),ask:Number(raw.ask),delta:Number(raw.delta),underlying:Number(raw.underlying),vix:raw.vix===''||raw.vix===undefined?NaN:Number(raw.vix),ivr:raw.ivr===''||raw.ivr===undefined?NaN:Number(raw.ivr),confluence:raw.confluence===''||raw.confluence===undefined?NaN:Number(raw.confluence),expected_move_4d:raw.expected_move_4d===''||raw.expected_move_4d===undefined?NaN:Number(raw.expected_move_4d)};
+    if(!Number.isFinite(t)||!Number.isFinite(e)||!Number.isFinite(r.strike)||!Number.isFinite(r.underlying)||r.underlying<=0||!['C','P'].includes(r.type)||![r.bid,r.ask,r.delta].every(Number.isFinite)||r.bid<0||r.ask<r.bid||r.delta < -1||r.delta>1||(r.type==='P'&&r.delta>=0)||(r.type==='C'&&r.delta<=0)||e<=t){invalid++;continue;}
+    parsed.push(r);
+  }
+  if(invalid)throw Error(invalid+' invalid rows detected. Correct the source file; no partial dataset accepted.');
+  if(parsed.length<4)throw Error('At least four valid option quote rows required.');
+  parsed.sort((a,b)=>a.t-b.t||a.expiry.localeCompare(b.expiry)||a.strike-b.strike);
+  const seen=new Set();for(const r of parsed){const k=[r.t,r.expiry,r.strike,r.type].join('|');if(seen.has(k))throw Error('Duplicate contract observation: '+k);seen.add(k);}
+  return parsed;
+}
+function cfg(){
+ const c={dte:num('riskDte'),dtetol:num('riskDteTolerance'),delta:num('riskDelta'),deltatol:num('riskDeltaTol'),exitDte:num('riskExitDte'),profit:num('riskProfit')/100,loss:num('riskLoss'),hedge:num('riskHedgeDelta'),vix:num('riskVixJump'),confluence:num('riskConfluence'),move:num('riskMove'),cost:num('riskCost'),slip:num('riskSlippage'),interval:num('riskInterval')};
+ for(const [k,v] of Object.entries(c))if(!Number.isFinite(v))throw Error('Invalid numeric setting: '+k);
+ if(c.dte<30||c.dte>180||c.dtetol<0||c.dtetol>30||c.delta<=0||c.delta>=.5||c.deltatol<=0||c.exitDte<0||c.exitDte>=c.dte||c.profit<=0||c.profit>1||c.loss<=0||c.hedge<=0||c.vix<=0||c.move<=0||c.cost<0||c.slip<0||c.interval<1)throw Error('Settings out of range, or close DTE is not below entry DTE.');
+ return c;
+}
+function groupData(){
+ const times=new Map();for(const r of chain){if(!times.has(r.t))times.set(r.t,[]);times.get(r.t).push(r);}return [...times.entries()].sort((a,b)=>a[0]-b[0]);
+}
+function chooseEntry(rows,c){
+ const expiryMap=new Map();for(const r of rows){const dte=(r.e-r.t)/day;if(Math.abs(dte-c.dte)>c.dtetol)continue;if(!expiryMap.has(r.expiry))expiryMap.set(r.expiry,[]);expiryMap.get(r.expiry).push(r);}
+ const options=[];
+ for(const [expiry,arr] of expiryMap){const calls=arr.filter(r=>r.type==='C'&&Math.abs(r.delta-c.delta)<=c.deltatol);const puts=arr.filter(r=>r.type==='P'&&Math.abs(Math.abs(r.delta)-c.delta)<=c.deltatol);if(!calls.length||!puts.length)continue;
+ calls.sort((a,b)=>Math.abs(a.delta-c.delta)-Math.abs(b.delta-c.delta));puts.sort((a,b)=>Math.abs(Math.abs(a.delta)-c.delta)-Math.abs(Math.abs(b.delta)-c.delta));
+ const ca=calls[0],pu=puts[0];if(pu.strike>=ca.strike)continue;
+ options.push({ca,pu,expiry,dte:Math.round((ca.e-ca.t)/day),score:Math.abs((ca.e-ca.t)/day-c.dte)+5*(Math.abs(ca.delta-c.delta)+Math.abs(Math.abs(pu.delta)-c.delta))});
+ }
+ options.sort((a,b)=>a.score-b.score);return options[0]||null;
+}
+function mark(rows,entry){const a=rows.find(r=>r.expiry===entry.expiry&&r.type==='C'&&r.strike===entry.ca.strike);const b=rows.find(r=>r.expiry===entry.expiry&&r.type==='P'&&r.strike===entry.pu.strike);return a&&b?{a,b}:null;}
+const strategies=[['No adjustment','base'],['Delta hedge','hedge'],['Volatility exit','vol'],['Structure / expected move exit','structure'],['Combined guardrails','combined'],['Credit stop / take profit','credit']];
+function runStrategy(c,groups,strategy){
+ let nextEntry=-Infinity, trades=[],missing=0,skipped=0;
+ for(let ix=0;ix<groups.length;ix++){
+   const [t,rows]=groups[ix];if(t<nextEntry)continue;
+   const e=chooseEntry(rows,c);if(!e){skipped++;continue;}
+   const initialCredit=(e.ca.bid+e.pu.bid)*100-2*c.slip;
+   if(initialCredit<=0){skipped++;continue;}
+   let hedgeQty=0,hedgeCash=0,hedgeCost=0,exited=false,reason='Last available observation',maxAdverse=0,maxFavorable=0,peak=0,maxDrawdown=0,closeTime=t,closeMark=null,first=true;
+   const firstUnderlying=e.ca.underlying,entryVix=Number.isFinite(e.ca.vix)?e.ca.vix:e.pu.vix;
+   let lastPnl=0,usedMarks=0;
+   for(let j=ix;j<groups.length;j++){
+     const [now,book]=groups[j];const m=mark(book,e);
+     if(!m){if(j>ix){missing++;reason='Missing option marks — excluded';}break;}
+     const price=m.a.underlying;
+     if(Math.abs(price-m.b.underlying)>0.01){missing++;reason='Inconsistent underlying — excluded';break;}
+     const remaining=(m.a.e-now)/day;
+     const optionLiability=(m.a.ask+m.b.ask)*100+2*c.slip;
+     const pnl=initialCredit-optionLiability+hedgeCash+hedgeQty*price-hedgeCost;
+     maxAdverse=Math.min(maxAdverse,pnl);maxFavorable=Math.max(maxFavorable,pnl);peak=Math.max(peak,pnl);maxDrawdown=Math.max(maxDrawdown,peak-pnl);lastPnl=pnl;closeMark=m;closeTime=now;usedMarks++;
+     const netDelta=-(m.a.delta+m.b.delta)*100+hedgeQty;
+     const vix=Number.isFinite(m.a.vix)?m.a.vix:m.b.vix;
+     const conf=Number.isFinite(m.a.confluence)?m.a.confluence:m.b.confluence;
+     const em=Number.isFinite(m.a.expected_move_4d)?m.a.expected_move_4d:m.b.expected_move_4d;
+     const volSignal=Number.isFinite(entryVix)&&entryVix>0&&Number.isFinite(vix)&&100*(vix/entryVix-1)>=c.vix;
+     const structSignal=(Number.isFinite(conf)&&conf>=c.confluence)||(Number.isFinite(em)&&em>0&&100*Math.abs(price-firstUnderlying)/em>=c.move);
+     const stopSignal=pnl<=-c.loss*initialCredit,profitSignal=pnl>=c.profit*initialCredit;
+     if(remaining<=c.exitDte){reason='DTE exit';exited=true;break;}
+     if(strategy==='vol'&&volSignal){reason='VIX rise';exited=true;break;}
+     if(strategy==='structure'&&structSignal){reason='Structural / expected move';exited=true;break;}
+     if(strategy==='combined'&&(volSignal||structSignal||stopSignal||profitSignal)){reason=volSignal?'VIX rise':structSignal?'Structural / expected move':stopSignal?'Credit stop':'Profit take';exited=true;break;}
+     if(strategy==='credit'&&(stopSignal||profitSignal)){reason=stopSignal?'Credit stop':'Profit take';exited=true;break;}
+     if((strategy==='hedge'||strategy==='combined')&&Math.abs(netDelta)>=c.hedge){
+       const trade=-netDelta;hedgeCash-=trade*price;hedgeQty+=trade;hedgeCost+=Math.abs(trade)/100*c.cost;
+       lastPnl-=Math.abs(trade)/100*c.cost;
+     }
+     first=false;
+   }
+   if(!exited){if(reason==='Last available observation')reason='Insufficient future history — excluded';missing++;}
+   if(!exited||!closeMark){nextEntry=t+c.interval*day;continue;}
+   // Unwind any hedge at the same timestamp and underlying proxy; all costs already accounted for.
+   trades.push({entry:t,exit:closeTime,expiry:e.expiry,dte:e.dte,credit:initialCredit,pnl:lastPnl,drawdown:maxDrawdown,reason,marks:usedMarks});
+   nextEntry=Math.max(t+c.interval*day,closeTime+1);
+ }
+ const n=trades.length,profits=trades.map(x=>x.pnl),total=profits.reduce((a,b)=>a+b,0),wins=profits.filter(x=>x>0).length;
+ let equity=0,high=0,dd=0;for(const x of trades){equity+=x.pnl;high=Math.max(high,equity);dd=Math.max(dd,high-equity);}
+ return {strategy,n,total,avg:n?total/n:NaN,win:n?100*wins/n:NaN,worst:n?Math.min(...profits):NaN,dd,missing,skipped,trades};
+}
+function fmt(n,d=0){return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'N/A';}
+function escape(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(results,title){
+ const summary=results.map(r=>`<tr><td>${escape(r.label)}</td><td>${r.n}</td><td>${fmt(r.total,2)}</td><td>${fmt(r.avg,2)}</td><td>${fmt(r.win,1)}${r.n?'%':''}</td><td>${fmt(r.worst,2)}</td><td>${fmt(r.dd,2)}</td><td>${r.missing}</td><td>${r.skipped}</td></tr>`).join('');
+ $('riskOutput').innerHTML=`<p class="risk-status"><strong>${escape(title)}</strong> — completed, based only on uploaded data. Results are hypothetical, not independently verified. Strategies may have different eligible exits and trade counts; comparisons must account for this. Intrabar losses are not observed between quote timestamps.</p><table><thead><tr><th>Strategy</th><th>Trades</th><th>Net P&amp;L ($)</th><th>Avg / trade ($)</th><th>Win %</th><th>Worst trade ($)</th><th>Closed-equity DD ($)</th><th>Excluded</th><th>No entry</th></tr></thead><tbody>${summary}</tbody></table><p class="risk-note">P&amp;L uses SPX option multiplier 100 and quoted bid-to-ask execution; hedge is a simplified underlying proxy. Closed-equity drawdown omits intratrade equity lows; results are not brokerage-grade execution simulations. Missing option marks exclude the trade, not silently fill the gap.</p>`;
+}
+function execute(sweep){
+ try{
+ if(!chain.length)throw Error('Upload actual historical SPX options CSV before running a backtest.');
+ const c=cfg(),groups=groupData();let results=[];
+ if(sweep){for(let d=30;d<=180;d+=15){const cc={...c,dte:d};if(cc.exitDte>=d)continue;for(const [label,key] of strategies)results.push({...runStrategy(cc,groups,key),label:d+' DTE · '+label});}}
+ else for(const [label,key] of strategies)results.push({...runStrategy(c,groups,key),label});
+ if(!results.some(x=>x.n))throw Error('No completed, fully marked trades found. Check timestamp coverage, delta/expiration tolerances, and exit DTE.');
+ lastResults=results;runLabel=sweep?'DTE sweep: 30–180':'Six-strategy comparison: '+c.dte+' DTE';render(results,runLabel);$('riskExport').disabled=false;
+ }catch(err){$('riskOutput').textContent='Backtest not run: '+err.message;$('riskExport').disabled=true;lastResults=[];}
+}
+$('riskCsv').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>30*1024*1024)throw Error('File exceeds 30 MB browser safety limit.');const rows=parseCsv(await f.text());chain=rows;lastResults=[];$('riskExport').disabled=true;const dates=new Set(rows.map(x=>x.t));$('riskDataStatus').textContent=`Loaded ${rows.length.toLocaleString()} valid quotes across ${dates.size} timestamps; ${new Set(rows.map(x=>x.expiry)).size} expirations. Source: ${f.name}. Data remain in this browser session only.`;$('riskOutput').textContent='Data loaded. Choose settings and run the backtest.';}catch(err){chain=[];$('riskDataStatus').textContent='Data rejected: '+err.message;$('riskOutput').textContent='No valid data loaded.';}});
+$('riskClear').addEventListener('click',()=>{chain=[];lastResults=[];$('riskCsv').value='';$('riskDataStatus').textContent='No historical option-chain data loaded.';$('riskOutput').textContent='Load data to begin.';$('riskExport').disabled=true;});
+$('riskRun').addEventListener('click',()=>execute(false));$('riskSweep').addEventListener('click',()=>execute(true));
+function download(filename,text){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('riskTemplate').addEventListener('click',()=>download('SPX_historical_option_chain_TEMPLATE.csv','timestamp,expiry,strike,type,bid,ask,delta,underlying,vix,ivr,confluence,expected_move_4d\n'));
+$('riskExport').addEventListener('click',()=>{if(!lastResults.length)return;const lines=['run,strategy,entry_timestamp,exit_timestamp,expiry,entry_dte,initial_credit_usd,net_pnl_usd,intratrade_marked_drawdown_usd,exit_reason,mark_count'];for(const r of lastResults)for(const t of r.trades)lines.push([runLabel,r.label,new Date(t.entry).toISOString(),new Date(t.exit).toISOString(),t.expiry,t.dte,t.credit.toFixed(2),t.pnl.toFixed(2),t.drawdown.toFixed(2),t.reason,t.marks].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','));download('Sigmalytic_v6_backtest_trades.csv',lines.join('\n'));});
+})();
+
+</script>
+</body>
+</html>

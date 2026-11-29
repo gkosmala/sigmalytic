@@ -100,6 +100,11 @@ except Exception:
     _aw_ui = None
 
 try:
+    import es_terminal_tab as _es_terminal
+except Exception:
+    _es_terminal = None
+
+try:
     from catalyst_engine_ui import render as _catalyst_render
 except Exception:
     _catalyst_render = None
@@ -11172,6 +11177,10 @@ def cc_client_log():
     return Response(status=204)
 
 
+if _es_terminal is not None:
+    _es_terminal.register_route(server)   # ES/SPX/VX Confluence Terminal page (shown in its tab's iframe)
+
+
 @server.route("/cc-chart/<token>")
 def serve_cc_chart(token):
     """Serve a Command Center chart document registered by _cc_chart_url."""
@@ -13157,6 +13166,7 @@ ALL_TABS = [
     # MOVED (2026-11-06, at explicit request): Imbalance Alerts is admin-only
     # while it is being tested, so it lives inside the Admin tab now (see the
     # tab=="admin" branch of render_main) instead of its own nav button.
+    ("es_terminal", "ES/SPX/VX Terminal"),
     ("heatmap",     "Heat Map"),
     # ARCHIVED (later session, at explicit request): Radar Screen,
     # Intelligence Change Detector, and Scoreboard were removed from
@@ -13710,7 +13720,7 @@ app.clientside_callback(
             'tab-weis', 'tab-behavior', 'tab-import', 'tab-portfolio',
             'tab-journal', 'tab-billing', 'tab-preferences', 'tab-admin',
             'tab-status', 'tab-reports', 'tab-guide', 'tab-briefing', 'tab-broker_bi',
-            'tab-futures'
+            'tab-futures', 'tab-es_terminal'
         ];
         const index = buttons.indexOf(id);
         if (index < 0 || !arguments[index]) return dash_clientside.no_update;
@@ -13731,6 +13741,7 @@ app.clientside_callback(
     Input("tab-briefing","n_clicks"),
     Input("tab-broker_bi","n_clicks"),
     Input("tab-futures","n_clicks"),
+    Input("tab-es_terminal","n_clicks"),
     prevent_initial_call=True,
 )
 
@@ -14462,6 +14473,15 @@ def render_main(tab,live,candles,symbol,reports_refresh,weis_refresh,live_mode,t
                       style={"color": MUTED, "fontSize": "12px", "padding": "0 20px"}),
         ])
         return (loading, HIDDEN, no_update, no_update)
+
+    if tab == "es_terminal":
+        # The terminal runs in an iframe and keeps its own state; rebuilding on a price tick would reload it.
+        if not tab_switched:
+            return no_update, no_update, no_update, no_update
+        if _es_terminal is None:
+            return (html.Div("The ES/SPX/VX terminal module did not load.", style={"color": WHITE, "padding": "20px"}),
+                    HIDDEN, no_update, html.Div())
+        return _es_terminal.build_tab(WHITE, MUTED, BORDER), HIDDEN, no_update, html.Div()
 
     if tab == "heatmap":
         # FIX (2026-08-03): same bug class already fixed for the Reports
