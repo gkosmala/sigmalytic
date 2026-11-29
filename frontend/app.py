@@ -110,6 +110,11 @@ except Exception:
     _horizonx = None
 
 try:
+    import macro_radar_tab as _macro_radar
+except Exception:
+    _macro_radar = None
+
+try:
     from catalyst_engine_ui import render as _catalyst_render
 except Exception:
     _catalyst_render = None
@@ -11186,6 +11191,8 @@ if _es_terminal is not None:
     _es_terminal.register_route(server)   # ES/SPX/VX Confluence Terminal page (shown in its tab's iframe)
 if _horizonx is not None:
     _horizonx.register_route(server)      # HorizonX monitor page (sandboxed; shown in its tab's iframe)
+if _macro_radar is not None:
+    _macro_radar.register_route(server)   # Macro Early Warning Radar page (sandboxed; shown in its tab's iframe)
 
 
 @server.route("/cc-chart/<token>")
@@ -11203,8 +11210,8 @@ def serve_cc_chart(token):
 # Allow Stripe scripts and iframes via CSP
 @server.after_request
 def add_csp_headers(response):
-    if response.headers.pop("X-Sigmalytic-CSP", None) == "horizonx":
-        return response   # the HorizonX page carries its own, stricter sandboxed policy
+    if response.headers.pop("X-Sigmalytic-CSP", None) in ("horizonx", "macro_radar"):
+        return response   # these sandboxed pages carry their own, stricter policy
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://cdn.jsdelivr.net; "
@@ -13178,6 +13185,7 @@ ALL_TABS = [
     ("futures",    "Futures Market Data"),
     ("es_terminal", "ES/SPX/VX Terminal"),
     ("heatmap",     "Heat Map"),
+    ("macro_radar", "Macro Radar"),
     # ARCHIVED (later session, at explicit request): Radar Screen,
     # Intelligence Change Detector, and Scoreboard were removed from
     # navigation to simplify the app's active scope. None of their
@@ -13730,7 +13738,7 @@ app.clientside_callback(
             'tab-weis', 'tab-behavior', 'tab-import', 'tab-portfolio',
             'tab-journal', 'tab-billing', 'tab-preferences', 'tab-admin',
             'tab-status', 'tab-reports', 'tab-guide', 'tab-briefing', 'tab-broker_bi',
-            'tab-futures', 'tab-es_terminal', 'tab-horizonx'
+            'tab-futures', 'tab-es_terminal', 'tab-horizonx', 'tab-macro_radar'
         ];
         const index = buttons.indexOf(id);
         if (index < 0 || !arguments[index]) return dash_clientside.no_update;
@@ -13753,6 +13761,7 @@ app.clientside_callback(
     Input("tab-futures","n_clicks"),
     Input("tab-es_terminal","n_clicks"),
     Input("tab-horizonx","n_clicks"),
+    Input("tab-macro_radar","n_clicks"),
     prevent_initial_call=True,
 )
 
@@ -14484,6 +14493,15 @@ def render_main(tab,live,candles,symbol,reports_refresh,weis_refresh,live_mode,t
                       style={"color": MUTED, "fontSize": "12px", "padding": "0 20px"}),
         ])
         return (loading, HIDDEN, no_update, no_update)
+
+    if tab == "macro_radar":
+        # The radar runs in an iframe, refreshes its own data and keeps its own state; a price tick must not reload it.
+        if not tab_switched:
+            return no_update, no_update, no_update, no_update
+        if _macro_radar is None:
+            return (html.Div("The Macro Radar module did not load.", style={"color": WHITE, "padding": "20px"}),
+                    HIDDEN, no_update, html.Div())
+        return _macro_radar.build_tab(WHITE, MUTED, BORDER), HIDDEN, no_update, html.Div()
 
     if tab == "horizonx":
         # The monitor runs in an iframe and keeps its own state; rebuilding on a price tick would reload it.
