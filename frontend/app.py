@@ -13166,6 +13166,7 @@ ALL_TABS = [
     # MOVED (2026-11-06, at explicit request): Imbalance Alerts is admin-only
     # while it is being tested, so it lives inside the Admin tab now (see the
     # tab=="admin" branch of render_main) instead of its own nav button.
+    ("futures",    "Futures Market Data"),
     ("es_terminal", "ES/SPX/VX Terminal"),
     ("heatmap",     "Heat Map"),
     # ARCHIVED (later session, at explicit request): Radar Screen,
@@ -13184,7 +13185,6 @@ ALL_TABS = [
     ("portfolio",   "Portfolio"),
     ("preferences", "Preferences"),
     ("reports",     "Reports"),
-    ("futures",    "Futures Market Data"),
     ("briefing",    "☀️ Morning Report"),
     ("billing",     "Billing"),
     ("guide",       "User Guide"),
