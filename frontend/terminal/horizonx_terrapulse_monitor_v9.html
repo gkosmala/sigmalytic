@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sigmalytic HorizonX™ — Powered by Sigmalytic TerraPulse™ Engine</title>
+<style>
+  :root {
+    --bg: #080c14; --panel: #111827; --bdr: #1f2937;
+    --txt: #f1f5f9; --mut: #94a3b8; --blue: #38bdf8;
+    --gold: #f59e0b; --red: #ef4444; --grn: #10b981; --purp: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--txt); padding: 18px; line-height: 1.45; }
+
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--bdr); padding-bottom: 14px; margin-bottom: 16px;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .brand-sub { font-size: 0.74rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 700; }
+  h1 { font-size: 1.4rem; color: #fff; margin-top: 2px; }
+  .engine-tag { font-size: 0.8rem; color: var(--blue); font-weight: 600; }
+  .print-stamp { display: none; font-size: 0.85rem; color: #334155; margin-top: 4px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input {
+    background: var(--panel); color: var(--txt); border: 1px solid #334155;
+    padding: 8px 12px; border-radius: 6px; font-size: 0.85rem;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+  button.print-btn { background: #10b981; border-color: #10b981; color: #052e16; }
+  button.print-btn:hover { background: #059669; color: #fff; }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 10px; margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--bdr); border-radius: 8px; padding: 12px;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .kpi-lbl { font-size: 0.72rem; color: var(--mut); text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi-val { font-size: 1.55rem; font-weight: 700; margin-top: 3px; }
+
+  .layout { display: grid; grid-template-columns: 330px 1fr; gap: 18px; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+
+  .sidebar-col { display: flex; flex-direction: column; gap: 14px; }
+  .side {
+    background: var(--panel); border: 1px solid var(--bdr); border-radius: 8px;
+    padding: 14px; break-inside: avoid; page-break-inside: avoid;
+  }
+  .side h2 { font-size: 0.9rem; color: var(--blue); border-bottom: 1px solid var(--bdr); padding-bottom: 6px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .src { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #1e293b; font-size: 0.8rem; }
+  .src:last-child { border-bottom: none; }
+  .bdg { padding: 2px 6px; border-radius: 4px; font-size: 0.66rem; font-weight: 700; }
+  .MIL { background: rgba(239,68,68,.18); color: #fca5a5; }
+  .SEC { background: rgba(220,38,38,.28); color: #fecaca; border: 1px solid rgba(239,68,68,.4); }
+  .GOV { background: rgba(56,189,248,.18); color: #7dd3fc; }
+  .WIRE { background: rgba(16,185,129,.18); color: #6ee7b7; }
+  .DIS { background: rgba(245,158,11,.18); color: #fcd34d; }
+  .SAT { background: rgba(14,165,233,.22); color: #38bdf8; }
+  .AIRMAR { background: rgba(234,179,8,.2); color: #fde047; }
+  .CYB { background: rgba(168,85,247,.18); color: #d8b4fe; }
+  .BIO { background: rgba(236,72,153,.18); color: #f9a8d4; }
+
+  .mini-form { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .mini-form input, .mini-form select { flex: 1; padding: 6px 8px; font-size: 0.8rem; min-width: 60px; }
+  .mini-btn { padding: 6px 10px; font-size: 0.78rem; background: #1e293b; border: 1px solid #475569; color: #f8fafc; }
+  .mini-btn:hover { border-color: var(--blue); }
+
+  .chip-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip {
+    background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+    font-size: 0.74rem; padding: 3px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip button { background: none; border: none; color: #f87171; padding: 0; font-size: 0.85rem; line-height: 1; }
+
+  .bbox-item {
+    background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 7px 9px;
+    margin-bottom: 6px; font-size: 0.78rem; display: flex; justify-content: space-between; align-items: center;
+  }
+  .quick-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .qlink {
+    display: block; text-decoration: none; background: #0f172a; border: 1px solid #334155;
+    color: #cbd5e1; padding: 6px 8px; border-radius: 6px; font-size: 0.76rem; text-align: center; font-weight: 600;
+  }
+  .qlink:hover { border-color: var(--blue); color: #fff; }
+
+  #stat {
+    background: var(--panel); border: 1px solid var(--bdr); padding: 9px 14px;
+    border-radius: 6px; margin-bottom: 14px; color: var(--blue); font-size: 0.85rem;
+  }
+
+  .feed { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--bdr); border-left: 4px solid var(--blue);
+    border-radius: 8px; padding: 14px 16px;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .card.HIGH { border-left-color: var(--red); }
+  .card.MED { border-left-color: var(--gold); }
+  .card.WATCH { box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45); }
+
+  .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.78rem; color: var(--mut); margin-bottom: 6px; }
+  .badges-right { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .tag { padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 0.7rem; }
+  .tag-HIGH { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .tag-MED { background: rgba(245,158,11,.2); color: #fcd34d; }
+  .tag-LOW { background: rgba(56,189,248,.15); color: #7dd3fc; }
+  .tag-SEC { background: rgba(220,38,38,.3); color: #fecaca; border: 1px solid #ef4444; }
+  .tag-WATCH { background: rgba(245,158,11,.25); color: #fde68a; border: 1px solid #f59e0b; }
+
+  .title { font-size: 1.04rem; font-weight: 700; margin-bottom: 6px; }
+  .title a { color: #fff; text-decoration: none; }
+  .title a:hover { color: var(--blue); text-decoration: underline; }
+  .desc { font-size: 0.87rem; color: #cbd5e1; margin-bottom: 8px; orphans: 3; widows: 3; }
+
+  .map-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 9px; }
+  .map-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #0f172a; border: 1px solid #0284c7; color: #38bdf8;
+    padding: 4px 10px; border-radius: 5px; font-size: 0.76rem; font-weight: 600; text-decoration: none;
+  }
+  .map-btn:hover { background: #0284c7; color: #fff; }
+  .map-btn.windy { border-color: #10b981; color: #6ee7b7; }
+  .map-btn.windy:hover { background: #059669; color: #fff; }
+
+  .kws { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill { background: #1e293b; color: #94a3b8; font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; border: 1px solid #334155; }
+  .pill.sec-pill { border-color: #ef4444; color: #fca5a5; }
+
+  @media print {
+    @page { margin: 0.5in; size: letter portrait; }
+    body { background: #ffffff !important; color: #0f172a !important; padding: 0 !important; font-size: 9.5pt; }
+    .controls, #stat, .no-print, .mini-form, .map-actions { display: none !important; }
+    .print-stamp { display: block !important; }
+    header { border-bottom: 2px solid #0f172a; margin-bottom: 12px; padding-bottom: 8px; }
+    .brand-sub { color: #b45309 !important; }
+    h1 { color: #0f172a !important; font-size: 15pt; }
+    .engine-tag { color: #0369a1 !important; }
+
+    .kpis { grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 12px; }
+    .kpi { background: #f8fafc !important; border: 1px solid #cbd5e1 !important; padding: 6px; break-inside: avoid !important; page-break-inside: avoid !important; }
+    .kpi-lbl { color: #475569 !important; font-size: 6pt; }
+    .kpi-val { color: #0f172a !important; font-size: 12pt; }
+
+    .layout { display: block !important; }
+    .sidebar-col { margin-bottom: 12px; }
+    .side { background: #f8fafc !important; border: 1px solid #cbd5e1 !important; padding: 8px 10px; margin-bottom: 8px; break-inside: avoid !important; page-break-inside: avoid !important; }
+    .side h2 { color: #0f172a !important; border-bottom-color: #cbd5e1 !important; font-size: 9pt; margin-bottom: 6px; }
+    #srcList { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 10px; }
+    .src { border-bottom: none; padding: 2px 0; font-size: 7.5pt; color: #1e293b !important; }
+    .bdg { border: 1px solid #94a3b8; color: #0f172a !important; background: #e2e8f0 !important; }
+
+    .feed { display: block !important; }
+    .card {
+      background: #ffffff !important; border: 1px solid #cbd5e1 !important;
+      border-left: 4px solid #0284c7 !important;
+      margin-bottom: 9px !important; padding: 9px 11px !important;
+      break-inside: avoid !important; page-break-inside: avoid !important;
+    }
+    .card.HIGH { border-left-color: #dc2626 !important; }
+    .card.MED { border-left-color: #d97706 !important; }
+    .meta { color: #475569 !important; font-size: 7.5pt; }
+    .tag { border: 1px solid #94a3b8; color: #0f172a !important; background: #f1f5f9 !important; }
+    .title a { color: #0f172a !important; font-size: 10pt; }
+    .desc { color: #1e293b !important; font-size: 8.5pt; }
+    .pill { background: #f1f5f9 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; font-size: 7pt; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="brand-sub">Sigmalytic Quant Corporation™ • 24/7/365 Global Risk Surveillance</div>
+    <h1>Sigmalytic HorizonX™</h1>
+    <div class="engine-tag">Powered by Sigmalytic TerraPulse™ Engine (NOAA-21 / NOAA-20 VIIRS &amp; All-Hazards Telemetry)</div>
+    <div class="print-stamp" id="printStamp"></div>
+  </div>
+  <div class="controls">
+    <input type="text" id="q" placeholder="Filter region, port, flight, terror, crop..." onkeyup="render()">
+    <select id="cat" onchange="render()">
+      <option value="ALL">All Domains (16 Sources)</option>
+      <option value="SEC">Counterterrorism, Bombings &amp; Security</option>
+      <option value="MIL">Military &amp; Kinetic Strikes</option>
+      <option value="AIRMAR">Air &amp; Maritime Movements</option>
+      <option value="SAT">Orbital Satellite &amp; Thermal</option>
+      <option value="DIS">Weather, Crops &amp; Disasters</option>
+      <option value="GOV">Government Advisories</option>
+      <option value="CYB">Cyber &amp; Infrastructure</option>
+      <option value="BIO">Biological &amp; Outbreaks</option>
+    </select>
+    <select id="lvl" onchange="render()">
+      <option value="ALL">All Threat Levels</option>
+      <option value="HIGH">High Escalation / Critical</option>
+      <option value="MED">Elevated / Active Event</option>
+      <option value="WATCH">Custom Watchlist / BBOX Only</option>
+    </select>
+    <button class="primary" onclick="loadAll()">Refresh Live Feeds</button>
+    <button class="print-btn" onclick="prepareAndPrint()">Print / Save PDF</button>
+  </div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-lbl">Total Signals</div><div class="kpi-val" id="kTot">0</div></div>
+  <div class="kpi"><div class="kpi-lbl">Critical / High</div><div class="kpi-val" style="color:var(--red)" id="kHigh">0</div></div>
+  <div class="kpi"><div class="kpi-lbl">Terrorism / Bombings</div><div class="kpi-val" style="color:#f87171" id="kSec">0</div></div>
+  <div class="kpi"><div class="kpi-lbl">Air &amp; Maritime</div><div class="kpi-val" style="color:#fde047" id="kAirMar">0</div></div>
+  <div class="kpi"><div class="kpi-lbl">Orbital / Thermal</div><div class="kpi-val" style="color:var(--blue)" id="kSat">0</div></div>
+  <div class="kpi"><div class="kpi-lbl">Weather / Crops</div><div class="kpi-val" style="color:var(--gold)" id="kDis">0</div></div>
+  <div class="kpi"><div class="kpi-lbl">Active Sources</div><div class="kpi-val" style="color:var(--grn)" id="kSrc">0/16</div></div>
+</div>
+
+<div class="layout">
+  <div class="sidebar-col">
+    <aside class="side">
+      <h2>Live Intelligence &amp; Orbital Feeds</h2>
+      <div id="srcList"></div>
+    </aside>
+
+    <aside class="side">
+      <h2>Orbital Sensor &amp; NASA FIRMS Key</h2>
+      <div class="mini-form">
+        <select id="satSensor" onchange="saveSensor()">
+          <option value="VIIRS_NOAA21_NRT">NOAA-21 VIIRS (Primary Active)</option>
+          <option value="VIIRS_NOAA20_NRT">NOAA-20 VIIRS (Secondary Active)</option>
+          <option value="BOTH">Dual Sweep (NOAA-21 + NOAA-20)</option>
+        </select>
+      </div>
+      <div class="mini-form">
+        <input type="password" id="firmsKey" placeholder="Optional NASA FIRMS MAP_KEY..." onchange="saveFirmsKey()">
+        <button class="mini-btn" onclick="loadAll()">Scan</button>
+      </div>
+      <div style="font-size:0.73rem; color:var(--mut); line-height:1.4;">
+        Updated for Nov/Dec 2026 NASA Suomi NPP &amp; Terra MODIS retirements. NASA EONET satellite events stream automatically without a key.
+      </div>
+    </aside>
+
+    <aside class="side">
+      <h2>Satellite Bounding Boxes (+6 Boost)</h2>
+      <div class="mini-form">
+        <input type="text" id="bbName" placeholder="Zone Name (e.g. Cocoa Belt)">
+      </div>
+      <div class="mini-form">
+        <input type="number" step="any" id="bbW" placeholder="West">
+        <input type="number" step="any" id="bbS" placeholder="South">
+        <input type="number" step="any" id="bbE" placeholder="East">
+        <input type="number" step="any" id="bbN" placeholder="North">
+        <button class="mini-btn" onclick="addBBox()">+ Add</button>
+      </div>
+      <div id="bboxList"></div>
+    </aside>
+
+    <aside class="side">
+      <h2>Custom Keyword Watchlist (+4 Boost)</h2>
+      <div class="mini-form">
+        <input type="text" id="watchInput" placeholder="e.g. JAXPORT, Maersk, Cocoa..." onkeydown="if(event.key==='Enter') addWatch()">
+        <button class="mini-btn" onclick="addWatch()">+ Add</button>
+      </div>
+      <div class="chip-list" id="watchList"></div>
+    </aside>
+
+    <aside class="side no-print">
+      <h2>Orbital, Weather, Air &amp; Sea Consoles</h2>
+      <div class="quick-links">
+        <a class="qlink" href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener">NASA FIRMS + MTG</a>
+        <a class="qlink" href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Copernicus Sentinel</a>
+        <a class="qlink" href="https://www.star.nesdis.noaa.gov/GOES/index.php" target="_blank" rel="noopener">NOAA GOES Orbital</a>
+        <a class="qlink" href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA Worldview</a>
+        <a class="qlink" href="https://www.windy.com/" target="_blank" rel="noopener">Windy Global Wind</a>
+        <a class="qlink" href="https://radar.weather.gov/" target="_blank" rel="noopener">NOAA NEXRAD Radar</a>
+        <a class="qlink" href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">NHC Hurricane Ctr</a>
+        <a class="qlink" href="https://droughtmonitor.unl.edu/" target="_blank" rel="noopener">US Drought Monitor</a>
+        <a class="qlink" href="https://globe.adsbexchange.com/" target="_blank" rel="noopener">ADS-B Military Air</a>
+        <a class="qlink" href="https://www.marinetraffic.com/" target="_blank" rel="noopener">MarineTraffic AIS</a>
+        <a class="qlink" href="https://www.flightradar24.com/" target="_blank" rel="noopener">Flightradar24 Live</a>
+        <a class="qlink" href="https://safeairspace.net/" target="_blank" rel="noopener">Safe Airspace NOTAM</a>
+      </div>
+    </aside>
+  </div>
+
+  <main>
+    <div id="stat">Initializing Sigmalytic TerraPulse™ Engine...</div>
+    <div class="feed" id="feed"></div>
+  </main>
+</div>
+
+<script>
+const FEEDS = [
+  { id:"f0",  name:"US Dept. of Defense", type:"MIL", url:"https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=9&Site=945&max=12" },
+  { id:"f1",  name:"USNI Fleet & Naval Tracker", type:"AIRMAR", url:"https://news.usni.org/feed" },
+  { id:"f2",  name:"Defense News", type:"MIL", url:"https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml" },
+  { id:"f3",  name:"The War Zone (OSINT)", type:"MIL", url:"https://www.twz.com/feed" },
+  { id:"f4",  name:"gCaptain Maritime & Ports", type:"AIRMAR", url:"https://gcaptain.com/feed/" },
+  { id:"f5",  name:"The Aviationist (Mil Air)", type:"AIRMAR", url:"https://theaviationist.com/feed/" },
+  { id:"f6",  name:"FlightGlobal Airspace", type:"AIRMAR", url:"https://www.flightglobal.com/rss" },
+  { id:"f7",  name:"US State Dept. Advisories", type:"GOV", url:"https://travel.state.gov/_res/rss/TAsTWs.xml" },
+  { id:"f8",  name:"BBC World News", type:"WIRE", url:"https://feeds.bbci.co.uk/news/world/rss.xml" },
+  { id:"f9",  name:"Al Jazeera (Global & Unrest)", type:"WIRE", url:"https://www.aljazeera.com/xml/rss/all.xml" },
+  { id:"f10", name:"USGS M4.5+ Earthquakes", type:"DIS", url:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.atom" },
+  { id:"f11", name:"GDACS Global Disasters", type:"DIS", url:"https://www.gdacs.org/xml/rss.xml" },
+  { id:"f12", name:"ReliefWeb Disasters & Crops", type:"DIS", url:"https://reliefweb.int/disasters/rss.xml" },
+  { id:"f13", name:"CISA Cyber Advisories", type:"CYB", url:"https://www.cisa.gov/cybersecurity-advisories/all.xml" },
+  { id:"f14", name:"WHO Disease Outbreaks", type:"BIO", url:"https://www.who.int/rss-feeds/news-english.xml" },
+  { id:"f15", name:"NASA EONET Orbital Satellite", type:"SAT", url:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=20" }
+];
+
+const CHOKEPOINTS_PORTS = [
+  "strait of hormuz","hormuz","bab el-mandeb","red sea","suez canal","panama canal",
+  "strait of malacca","malacca","taiwan strait","kerch strait","bosphorus","giuk gap",
+  "south china sea","black sea","baltic","persian gulf","gulf of aden","ivory coast","cote d'ivoire",
+  "rotterdam","singapore","shanghai","ningbo","busan","los angeles","long beach",
+  "savannah","charleston","jaxport","jacksonville","houston","jebel ali","hodeidah","odessa"
+];
+
+const TERROR_SEC = [
+  "terrorist","terrorism","terror attack","bombing","car bomb","suicide bomb",
+  "ied","improvised explosive","hostage","kidnapping","extremist","militant",
+  "isis","islamic state","al-qaeda","al-shabaab","boko haram","hezbollah","hamas","houthi","insurgency","assassination"
+];
+
+const KINETIC_UNREST = [
+  "airstrike","missile","ballistic","artillery","invasion","strike group",
+  "deploy","troops","mobilization","blockade","intercept","civil unrest",
+  "riot","protest","coup","martial law","curfew","uprising","looting","state of emergency","general strike","clashes"
+];
+
+const AIR_MARITIME = [
+  "carrier","destroyer","submarine","frigate","naval","fleet","tanker","vlcc","lng",
+  "container ship","vessel","shipping","maritime","port","maersk","msc","cma cgm","cosco","hapag-lloyd","evergreen",
+  "airspace closed","notam","flight diversion","grounded","airline","boeing","airbus",
+  "b-52","b-2","f-35","f-16","p-8","poseidon","rq-4","global hawk","awacs","rc-135","kc-46","bomber","fighter jet","drone"
+];
+
+const DISASTER_CROP = [
+  "crop disaster","crop failure","drought","blight","locust","harvest loss","famine",
+  "food shortage","cocoa","coffee","grain","wheat","corn","soybean","agricultural emergency",
+  "wildfire","brush fire","flash flood","flooding","hurricane","typhoon","cyclone","tornado",
+  "earthquake","tsunami","volcano","landslide","evacuation","evacuate","dam breach","heatwave","freeze","tropical cyclone"
+];
+
+const CYBER_BIO = [
+  "ransomware","zero-day","cyberattack","critical infrastructure","power grid","outage",
+  "malware","data breach","outbreak","epidemic","pandemic","pathogen","quarantine","avian flu","h5n1","cholera"
+];
+
+const DEFAULT_BBOXES = [
+  { name: "Ivory Coast & Ghana Cocoa Belt", w: -8.6, s: 4.3, e: 1.2, n: 10.7 },
+  { name: "Strait of Hormuz & Persian Gulf", w: 48.0, s: 23.5, e: 57.5, n: 30.5 },
+  { name: "US Gulf Coast Refineries & Ports", w: -97.5, s: 27.5, e: -88.0, n: 30.8 },
+  { name: "Red Sea & Bab el-Mandeb", w: 38.0, s: 12.0, e: 45.0, n: 22.0 }
+];
+
+let items = [], states = {};
+let watchlist = JSON.parse(localStorage.getItem("shx_watchlist") || '["JAXPORT","Cocoa","Hormuz"]');
+let bboxes = JSON.parse(localStorage.getItem("shx_bboxes") || JSON.stringify(DEFAULT_BBOXES));
+
+function initControls() {
+  const savedSensor = localStorage.getItem("shx_sensor");
+  if (savedSensor) document.getElementById("satSensor").value = savedSensor;
+  const savedKey = localStorage.getItem("shx_firms_key");
+  if (savedKey) document.getElementById("firmsKey").value = savedKey;
+  renderWatchlist();
+  renderBBoxes();
+}
+
+function saveSensor() {
+  localStorage.setItem("shx_sensor", document.getElementById("satSensor").value);
+}
+
+function saveFirmsKey() {
+  localStorage.setItem("shx_firms_key", document.getElementById("firmsKey").value.trim());
+}
+
+function renderWatchlist() {
+  document.getElementById("watchList").innerHTML = watchlist.map((w, idx) =>
+    `<span class="chip">${w} <button onclick="delWatch(${idx})" title="Remove">&times;</button></span>`
+  ).join("");
+}
+
+function addWatch() {
+  const inp = document.getElementById("watchInput");
+  const parts = inp.value.split(",").map(s => s.trim()).filter(Boolean);
+  parts.forEach(p => { if (!watchlist.some(x => x.toLowerCase() === p.toLowerCase())) watchlist.push(p); });
+  inp.value = "";
+  localStorage.setItem("shx_watchlist", JSON.stringify(watchlist));
+  renderWatchlist();
+  recalculateAll();
+}
+
+function delWatch(idx) {
+  watchlist.splice(idx, 1);
+  localStorage.setItem("shx_watchlist", JSON.stringify(watchlist));
+  renderWatchlist();
+  recalculateAll();
+}
+
+function renderBBoxes() {
+  document.getElementById("bboxList").innerHTML = bboxes.map((b, idx) =>
+    `<div class="bbox-item">
+      <div><strong>${b.name}</strong><div style="color:var(--mut);font-size:0.7rem;">[${b.w}, ${b.s}, ${b.e}, ${b.n}]</div></div>
+      <button class="mini-btn" style="color:#f87171;padding:2px 6px;" onclick="delBBox(${idx})">&times;</button>
+    </div>`
+  ).join("");
+}
+
+function addBBox() {
+  const name = document.getElementById("bbName").value.trim();
+  const w = parseFloat(document.getElementById("bbW").value);
+  const s = parseFloat(document.getElementById("bbS").value);
+  const e = parseFloat(document.getElementById("bbE").value);
+  const n = parseFloat(document.getElementById("bbN").value);
+  if (!name || isNaN(w) || isNaN(s) || isNaN(e) || isNaN(n)) return;
+  bboxes.push({ name, w, s, e, n });
+  localStorage.setItem("shx_bboxes", JSON.stringify(bboxes));
+  ["bbName","bbW","bbS","bbE","bbN"].forEach(id => document.getElementById(id).value = "");
+  renderBBoxes();
+  recalculateAll();
+}
+
+function delBBox(idx) {
+  bboxes.splice(idx, 1);
+  localStorage.setItem("shx_bboxes", JSON.stringify(bboxes));
+  renderBBoxes();
+  recalculateAll();
+}
+
+function drawSide() {
+  document.getElementById("srcList").innerHTML = FEEDS.map(f =>
+    `<div class="src"><span>${f.name} <b>${states[f.id] || "⏳"}</b></span><span class="bdg ${f.type}">${f.type}</span></div>`
+  ).join("");
+}
+
+function checkBBoxMatch(lat, lon) {
+  if (lat === null || lon === null || isNaN(lat) || isNaN(lon)) return [];
+  return bboxes.filter(b => lon >= b.w && lon <= b.e && lat >= b.s && lat <= b.n).map(b => b.name);
+}
+
+function buildMapLinks(lat, lon) {
+  if (lat === null || lon === null || isNaN(lat) || isNaN(lon)) return null;
+  const fLat = Number(lat).toFixed(3);
+  const fLon = Number(lon).toFixed(3);
+  return {
+    firmsUrl: `https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${fLon},${fLat},7z`,
+    windyUrl: `https://www.windy.com/?${fLat},${fLon},7`,
+    label: `${fLat}°, ${fLon}°`
+  };
+}
+
+function scoreItem(item) {
+  const txt = (item.title + " " + item.desc).toLowerCase();
+  const cp = CHOKEPOINTS_PORTS.filter(x => txt.includes(x));
+  const sec = TERROR_SEC.filter(x => txt.includes(x));
+  const kin = KINETIC_UNREST.filter(x => txt.includes(x));
+  const am = AIR_MARITIME.filter(x => txt.includes(x));
+  const dis = DISASTER_CROP.filter(x => txt.includes(x));
+  const cb = CYBER_BIO.filter(x => txt.includes(x));
+
+  const watchHits = watchlist.filter(w => txt.includes(w.toLowerCase()));
+  const bboxHits = checkBBoxMatch(item.lat, item.lon);
+
+  const score = (cp.length * 2) + (sec.length * 4) + (kin.length * 3) + (am.length * 2) +
+                (dis.length * 3) + (cb.length * 3) + (watchHits.length * 4) + (bboxHits.length * 6);
+
+  let level = "LOW";
+  if (score >= 6 || sec.length >= 1 || bboxHits.length >= 1 || watchHits.length >= 1 || kin.length >= 2 || dis.length >= 2) {
+    level = "HIGH";
+  } else if (score >= 2 || kin.length >= 1 || am.length >= 1 || dis.length >= 1 || cb.length >= 1 || item.type === "SAT" || item.type === "DIS") {
+    level = "MED";
+  }
+
+  return {
+    score,
+    level,
+    hasSec: sec.length > 0,
+    hasAirMar: am.length > 0 || item.type === "AIRMAR",
+    hasSat: item.type === "SAT",
+    hasDis: dis.length > 0 || item.type === "DIS",
+    hasCyberBio: cb.length > 0 || item.type === "CYB" || item.type === "BIO",
+    watchHits,
+    bboxHits,
+    secHits: sec,
+    kws: [...new Set([...bboxHits.map(b => "BBOX:" + b), ...watchHits, ...sec, ...cp, ...kin, ...am, ...dis, ...cb])]
+  };
+}
+
+function recalculateAll() {
+  items = items.map(it => ({ ...it, ...scoreItem(it) }));
+  items.sort((a, b) => (b.score - a.score) || (b.dt - a.dt));
+  updateKPIs();
+  render();
+}
+
+function updateKPIs() {
+  document.getElementById("kTot").textContent = items.length;
+  document.getElementById("kHigh").textContent = items.filter(i => i.level === "HIGH").length;
+  document.getElementById("kSec").textContent = items.filter(i => i.hasSec).length;
+  document.getElementById("kAirMar").textContent = items.filter(i => i.hasAirMar).length;
+  document.getElementById("kSat").textContent = items.filter(i => i.hasSat).length;
+  document.getElementById("kDis").textContent = items.filter(i => i.hasDis).length;
+}
+
+function clean(html) {
+  const d = document.createElement("div");
+  d.innerHTML = html || "";
+  return (d.textContent || "").trim();
+}
+
+async function fetchNasaEonet(url) {
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!j.events) return [];
+  return j.events.map(ev => {
+    const geom = ev.geometry && ev.geometry.length ? ev.geometry[ev.geometry.length - 1] : null;
+    let lat = null, lon = null;
+    if (geom && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
+      lon = Number(geom.coordinates[0]);
+      lat = Number(geom.coordinates[1]);
+    }
+    const catTitle = ev.categories && ev.categories.length ? ev.categories[0].title : "Satellite Detection";
+    const maps = buildMapLinks(lat, lon);
+    const rawSrc = ev.sources && ev.sources.length ? ev.sources[0].url : "";
+    const isRawBulletin = /\.(txt|xml|csv|dat)$/i.test(rawSrc) || rawSrc.includes("metoc.navy.mil");
+    const safeLink = maps ? maps.firmsUrl : (!isRawBulletin && rawSrc ? rawSrc : "https://firms.modaps.eosdis.nasa.gov/map/");
+
+    return {
+      title: `[NASA Satellite] ${ev.title} (${catTitle})`,
+      link: safeLink,
+      pubDate: geom ? geom.date : new Date().toISOString(),
+      description: `Orbital satellite detection (${catTitle})${maps ? ` centered at coordinates ${maps.label}` : ""}. Click below to inspect live thermal pixels or storm wind tracks.`,
+      lat,
+      lon
+    };
+  });
+}
+
+async function fetchFirmsThermalBoxes() {
+  const key = document.getElementById("firmsKey").value.trim();
+  if (!key || !bboxes.length) return [];
+  const sensorChoice = document.getElementById("satSensor").value;
+  const sensors = sensorChoice === "BOTH" ? ["VIIRS_NOAA21_NRT", "VIIRS_NOAA20_NRT"] : [sensorChoice];
+  const thermalItems = [];
+
+  for (const box of bboxes) {
+    for (const sensor of sensors) {
+      try {
+        const apiUrl = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodeURIComponent(key)}/${sensor}/${box.w},${box.s},${box.e},${box.n}/1`;
+        const res = await fetch(apiUrl);
+        const csv = await res.text();
+        const lines = csv.trim().split("\n");
+        if (lines.length > 1) {
+          const headers = lines[0].split(",");
+          const latIdx = headers.indexOf("latitude");
+          const lonIdx = headers.indexOf("longitude");
+          const frpIdx = headers.indexOf("frp");
+          const dateIdx = headers.indexOf("acq_date");
+          const timeIdx = headers.indexOf("acq_time");
+
+          const hotspots = lines.slice(1).map(l => l.split(",")).filter(cols => parseFloat(cols[frpIdx] || 0) >= 65);
+          if (hotspots.length > 0) {
+            hotspots.sort((a, b) => parseFloat(b[frpIdx]) - parseFloat(a[frpIdx]));
+            const top = hotspots[0];
+            const lat = parseFloat(top[latIdx]);
+            const lon = parseFloat(top[lonIdx]);
+            const frp = parseFloat(top[frpIdx]).toFixed(1);
+            const maps = buildMapLinks(lat, lon);
+            thermalItems.push({
+              src: `NASA FIRMS (${sensor})`,
+              type: "SAT",
+              title: `[Orbital Thermal Alert] ${hotspots.length} High-Intensity Heat Signatures in ${box.name} (Peak FRP: ${frp} MW)`,
+              link: maps ? maps.firmsUrl : "https://firms.modaps.eosdis.nasa.gov/map/",
+              dt: new Date(`${top[dateIdx]}T${String(top[timeIdx]).padStart(4,"0").slice(0,2)}:${String(top[timeIdx]).padStart(4,"0").slice(2,4)}:00Z`),
+              desc: `Detected ${hotspots.length} orbital thermal hotspots >= 65 MW inside bounding box "${box.name}". Peak radiative power ${frp} MW at ${lat.toFixed(3)}°, ${lon.toFixed(3)}°.`,
+              lat,
+              lon
+            });
+          }
+        }
+      } catch (e) {}
+    }
+  }
+  return thermalItems;
+}
+
+async function getFeed(feed) {
+  if (feed.type === "SAT") {
+    try { return await fetchNasaEonet(feed.url); } catch (e) { return null; }
+  }
+  try {
+    const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feed.url));
+    const j = await r.json();
+    if (j.status === "ok" && j.items && j.items.length) return j.items;
+  } catch (e) {}
+
+  try {
+    const r2 = await fetch("https://api.allorigins.win/get?url=" + encodeURIComponent(feed.url));
+    const j2 = await r2.json();
+    if (j2.contents) {
+      const xml = new DOMParser().parseFromString(j2.contents, "text/xml");
+      const nodes = Array.from(xml.querySelectorAll("item, entry")).slice(0, 12);
+      return nodes.map(n => {
+        const point = n.querySelector("point")?.textContent || "";
+        let lat = null, lon = null;
+        if (point.includes(" ")) {
+          const pts = point.trim().split(/\s+/);
+          lat = parseFloat(pts[0]);
+          lon = parseFloat(pts[1]);
+        }
+        return {
+          title: n.querySelector("title")?.textContent || "Untitled",
+          link: n.querySelector("link")?.textContent || n.querySelector("link")?.getAttribute("href") || "#",
+          pubDate: n.querySelector("pubDate, updated")?.textContent || "",
+          description: n.querySelector("description, summary")?.textContent || "",
+          lat,
+          lon
+        };
+      });
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function loadAll() {
+  items = [];
+  let ok = 0, done = 0;
+  FEEDS.forEach(f => states[f.id] = "⏳");
+  drawSide();
+  document.getElementById("stat").textContent = "Polling 16 all-hazards, orbital, air, maritime & security feeds...";
+
+  const firmsThermal = await fetchFirmsThermalBoxes();
+  if (firmsThermal.length) {
+    firmsThermal.forEach(t => items.push({ ...t, ...scoreItem(t) }));
+    recalculateAll();
+  }
+
+  for (const f of FEEDS) {
+    const res = await getFeed(f);
+    done++;
+    if (res && res.length) {
+      ok++;
+      states[f.id] = "OK";
+      res.forEach(x => {
+        const desc = clean(x.description).slice(0, 240);
+        const baseObj = {
+          src: f.name,
+          type: f.type,
+          title: x.title,
+          link: x.link,
+          dt: new Date(x.pubDate),
+          desc,
+          lat: x.lat ?? null,
+          lon: x.lon ?? null
+        };
+        items.push({ ...baseObj, ...scoreItem(baseObj) });
+      });
+      recalculateAll();
+      document.getElementById("kSrc").textContent = ok + "/" + FEEDS.length;
+    } else {
+      states[f.id] = "ERR";
+    }
+    drawSide();
+    document.getElementById("stat").textContent = done < FEEDS.length
+      ? `Loaded ${done}/${FEEDS.length} sources (${items.length} signals)...`
+      : `Updated ${new Date().toLocaleTimeString()} — ${ok}/${FEEDS.length} sources active`;
+  }
+}
+
+function render() {
+  const q = document.getElementById("q").value.toLowerCase();
+  const cat = document.getElementById("cat").value;
+  const lvl = document.getElementById("lvl").value;
+
+  const list = items.filter(i => {
+    if (cat === "SEC" && !i.hasSec) return false;
+    else if (cat !== "ALL" && cat !== "SEC" && i.type !== cat) return false;
+    if (lvl === "HIGH" && i.level !== "HIGH") return false;
+    if (lvl === "MED" && i.level === "LOW") return false;
+    if (lvl === "WATCH" && i.watchHits.length === 0 && i.bboxHits.length === 0) return false;
+    if (q && !(i.title + " " + i.desc + " " + i.src + " " + i.kws.join(" ")).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById("feed").innerHTML = list.length ? list.map(i => {
+    const isWatch = i.watchHits.length > 0 || i.bboxHits.length > 0;
+    const maps = buildMapLinks(i.lat, i.lon);
+    const mapBtnsHtml = maps ? `
+      <div class="map-actions">
+        <a class="map-btn" href="${maps.firmsUrl}" target="_blank" rel="noopener noreferrer">🛰️ Open Satellite Map (${maps.label})</a>
+        <a class="map-btn windy" href="${maps.windyUrl}" target="_blank" rel="noopener noreferrer">🌪️ Open Live Storm / Wind Map</a>
+      </div>` : "";
+
+    return `
+      <article class="card ${i.level} ${isWatch ? "WATCH" : ""}">
+        <div class="meta">
+          <span><b>${i.src}</b> • ${isNaN(i.dt) ? "" : i.dt.toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })}</span>
+          <div class="badges-right">
+            ${i.bboxHits.length ? `<span class="tag tag-WATCH">★ BBOX: ${i.bboxHits.join(", ")}</span>` : ""}
+            ${i.watchHits.length ? `<span class="tag tag-WATCH">★ WATCHLIST</span>` : ""}
+            ${i.hasSec ? `<span class="tag tag-SEC">SECURITY / TERRORISM</span>` : ""}
+            <span class="tag tag-${i.level}">${i.level} (Score: ${i.score})</span>
+          </div>
+        </div>
+        <div class="title"><a href="${i.link}" target="_blank" rel="noopener noreferrer">${i.title}</a></div>
+        <div class="desc">${i.desc}${i.desc.length >= 240 ? "..." : ""}</div>
+        ${mapBtnsHtml}
+        <div class="kws">${i.kws.map(k => `<span class="pill ${i.secHits.includes(k) ? "sec-pill" : ""}">#${k}</span>`).join("")}</div>
+      </article>
+    `;
+  }).join("") : `<div class="card">No matching hazard signals found for current filters.</div>`;
+}
+
+function prepareAndPrint() {
+  const catText = document.getElementById("cat").options[document.getElementById("cat").selectedIndex].text;
+  const lvlText = document.getElementById("lvl").options[document.getElementById("lvl").selectedIndex].text;
+  const sensorText = document.getElementById("satSensor").options[document.getElementById("satSensor").selectedIndex].text;
+  const watchSummary = watchlist.length ? ` | Watchlist: ${watchlist.join(", ")}` : "";
+  document.getElementById("printStamp").textContent =
+    `Generated: ${new Date().toLocaleString()} | Sensor: ${sensorText} | Filter: ${catText} (${lvlText})${watchSummary}`;
+  window.print();
+}
+
+initControls();
+drawSide();
+loadAll();
+</script>
+</body>
+</html>

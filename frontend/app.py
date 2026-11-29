@@ -105,6 +105,11 @@ except Exception:
     _es_terminal = None
 
 try:
+    import horizonx_tab as _horizonx
+except Exception:
+    _horizonx = None
+
+try:
     from catalyst_engine_ui import render as _catalyst_render
 except Exception:
     _catalyst_render = None
@@ -11179,6 +11184,8 @@ def cc_client_log():
 
 if _es_terminal is not None:
     _es_terminal.register_route(server)   # ES/SPX/VX Confluence Terminal page (shown in its tab's iframe)
+if _horizonx is not None:
+    _horizonx.register_route(server)      # HorizonX monitor page (sandboxed; shown in its tab's iframe)
 
 
 @server.route("/cc-chart/<token>")
@@ -11196,6 +11203,8 @@ def serve_cc_chart(token):
 # Allow Stripe scripts and iframes via CSP
 @server.after_request
 def add_csp_headers(response):
+    if response.headers.pop("X-Sigmalytic-CSP", None) == "horizonx":
+        return response   # the HorizonX page carries its own, stricter sandboxed policy
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://cdn.jsdelivr.net; "
@@ -13184,6 +13193,7 @@ ALL_TABS = [
     ("journal",     "Journal"),
     ("portfolio",   "Portfolio"),
     ("preferences", "Preferences"),
+    ("horizonx",    "HorizonX"),
     ("reports",     "Reports"),
     ("briefing",    "☀️ Morning Report"),
     ("billing",     "Billing"),
@@ -13720,7 +13730,7 @@ app.clientside_callback(
             'tab-weis', 'tab-behavior', 'tab-import', 'tab-portfolio',
             'tab-journal', 'tab-billing', 'tab-preferences', 'tab-admin',
             'tab-status', 'tab-reports', 'tab-guide', 'tab-briefing', 'tab-broker_bi',
-            'tab-futures', 'tab-es_terminal'
+            'tab-futures', 'tab-es_terminal', 'tab-horizonx'
         ];
         const index = buttons.indexOf(id);
         if (index < 0 || !arguments[index]) return dash_clientside.no_update;
@@ -13742,6 +13752,7 @@ app.clientside_callback(
     Input("tab-broker_bi","n_clicks"),
     Input("tab-futures","n_clicks"),
     Input("tab-es_terminal","n_clicks"),
+    Input("tab-horizonx","n_clicks"),
     prevent_initial_call=True,
 )
 
@@ -14473,6 +14484,15 @@ def render_main(tab,live,candles,symbol,reports_refresh,weis_refresh,live_mode,t
                       style={"color": MUTED, "fontSize": "12px", "padding": "0 20px"}),
         ])
         return (loading, HIDDEN, no_update, no_update)
+
+    if tab == "horizonx":
+        # The monitor runs in an iframe and keeps its own state; rebuilding on a price tick would reload it.
+        if not tab_switched:
+            return no_update, no_update, no_update, no_update
+        if _horizonx is None:
+            return (html.Div("The HorizonX module did not load.", style={"color": WHITE, "padding": "20px"}),
+                    HIDDEN, no_update, html.Div())
+        return _horizonx.build_tab(WHITE, MUTED, BORDER), HIDDEN, no_update, html.Div()
 
     if tab == "es_terminal":
         # The terminal runs in an iframe and keeps its own state; rebuilding on a price tick would reload it.
