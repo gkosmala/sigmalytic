@@ -3475,6 +3475,22 @@ def astro_research_pivot_scan(payload: dict, _admin: str = Depends(require_admin
         return {"ok": False, "error": str(exc)[:300]}
 
 
+@app.post("/api/admin/astro-research/wheels")
+def astro_research_wheels(payload: dict, _admin: str = Depends(require_admin)):
+    """Astro Research (admin only): the Chalek timing tools (six clocks, Lunar Time Cycle, Cardinal Cross, 22-day count,
+    pi/4 projector) computed from JPL DE421."""
+    from backend import astro_research as _ar_owner
+    if not _ar_owner.is_owner(_admin):
+        raise HTTPException(status_code=403, detail="Astro Research is restricted to its owner.")
+    try:
+        from backend import astro_wheels
+        return astro_wheels.run(dict(payload or {}))
+    except KeyError as exc:
+        return {"ok": False, "error": f"Missing input: {exc}"}
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+
+
 @app.post("/api/admin/astro-research/level-test")
 def astro_research_level_test(payload: dict, _admin: str = Depends(require_admin)):
     """Astro Research (admin only): what happened at the report's zones and bands on real past days (Alpaca daily bars)?"""

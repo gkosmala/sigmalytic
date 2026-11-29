@@ -95,6 +95,11 @@ except Exception:
     _astro_table = _astro_run = _astro_bt = _astro_lt = None
 
 try:
+    import astro_wheels_ui as _aw_ui
+except Exception:
+    _aw_ui = None
+
+try:
     from catalyst_engine_ui import render as _catalyst_render
 except Exception:
     _catalyst_render = None
@@ -5867,7 +5872,7 @@ def build_astro_tab(session: dict) -> html.Div:
                  "padding": "8px 12px", "color": WHITE, "fontSize": "13px", "marginRight": "8px"}
     _astro_btn = {"background": TEAL, "color": WHITE, "border": "none", "borderRadius": "8px", "padding": "10px 16px",
                   "fontSize": "13px", "fontWeight": "700", "cursor": "pointer", "marginRight": "8px"}
-    return _admin_card([
+    _astro_main = _admin_card([
         html.Div("ASTRO RESEARCH", style={"fontSize": "12px", "fontWeight": "800", "color": WHITE, "marginBottom": "6px"}),
         html.Div("Enter a date and a symbol. The tool takes that symbol's headquarters-at-IPO latitude, longitude and elevation, builds "
                  "an ephemeris report, adds the daily and weekly pivots from Alpaca bars, and turns them into Gann price and time levels and an "
@@ -5908,6 +5913,10 @@ def build_astro_tab(session: dict) -> html.Div:
         dcc.Loading(html.Div(id="astro-bt-result", style={"fontSize": "12px", "color": WHITE}), type="dot", color=TEAL),
         dcc.Loading(html.Div(id="astro-run-result", style={"fontSize": "12px", "color": WHITE}), type="dot", color=TEAL),
     ], sx={"marginBottom": "16px"})
+    if _aw_ui is None:
+        return html.Div([_astro_main, html.Div("Gann Cycles timing module did not import. Check frontend/astro_wheels_ui.py.",
+                                               style={"color": WHITE, "fontSize": "12px"})])
+    return html.Div([_astro_main, _aw_ui.build_card(_astro_in, _astro_btn, _admin_card)])
 
 
 
@@ -11632,6 +11641,33 @@ def handle_astro_pivot_scan(n, session):
         return "Astro Research display module did not import. Check frontend/astro_research_ui.py."
     data, err = _astro_call("POST", "pivot-scan", session, {})
     return err or _astro_lt(data)
+
+
+@app.callback(Output("aw-result", "children"), Output("aw-csv", "data"), Input("aw-run", "n_clicks"),
+              State("aw-tool", "value"), State("aw-anchor", "value"), State("aw-end", "value"), State("aw-tz", "value"),
+              State("aw-pol", "value"), State("aw-clocks", "value"), State("aw-tol", "value"), State("aw-win", "value"),
+              State("aw-chart-sym", "value"), State("aw-anchor-lon", "value"), State("aw-first45", "value"),
+              State("aw-anchors", "value"), State("aw-p-sym", "value"), State("aw-p-years", "value"), State("aw-p-n", "value"),
+              State("aw-p-since", "value"), State("aw-p-mult", "value"), State("aw-p-cyc", "value"), State("aw-p-mode", "value"),
+              State("aw-p-sort", "value"), State("aw-p-clu", "value"), State("aw-p-only", "value"), State("aw-p-even", "value"),
+              State("aw-p-manual", "value"), State("s-session", "data"), prevent_initial_call=True)
+def handle_astro_wheels(n, tool, *args):
+    """Owner-only: Gann Cycles Decoded timing tools (Chalek, TradersWorld Oct-Dec 2026), computed from JPL DE421"""
+    if _aw_ui is None:
+        return "Gann Cycles timing module did not import. Check frontend/astro_wheels_ui.py.", None
+    *vals, session = args
+    payload = _aw_ui.build_payload(tool, *vals)
+    data, err = _astro_call("POST", "wheels", session, payload)
+    if err:
+        return err, None
+    return _aw_ui.render(tool, data)
+
+
+@app.callback(Output("aw-download", "data"), Input("aw-dl-btn", "n_clicks"), State("aw-csv", "data"), prevent_initial_call=True)
+def download_astro_wheels_csv(n, data):
+    if not data or not data.get("csv"):
+        return no_update
+    return {"content": data["csv"], "filename": data.get("name") or "astro_timing.csv"}
 
 
 @app.callback(Output("weis-state-tbody", "children"), Output("weis-state-sort-bars", "children"),
