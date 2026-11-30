@@ -274,9 +274,14 @@ def gann_extra_components(p: dict) -> list:
     nbase = p.get("natal_base") or {}
     kids.append(_h("3e3. Natal base (owner-supplied: highs and lows of the first-year natal windows, carried forward as support and resistance)"))
     if not nbase.get("history_starts_at_listing"):
-        kids.append(html.Div("Not available: the Alpaca history fetched does not reach back to the listing date, so the first-year windows cannot be read.",
-                             style={"color": AMBER, "fontSize": "11px"}))
+        y = (f"Yahoo Finance's history starts {nbase['yahoo_from']}" if nbase.get("yahoo_from")
+             else f"Yahoo Finance could not be reached ({nbase.get('yahoo_error') or 'no data'})")
+        a = f"Alpaca's starts {nbase['alpaca_from']}" if nbase.get("alpaca_from") else "Alpaca has no history"
+        kids.append(html.Div(f"Not available: the first year after the listing on {nbase.get('ipo_date', '?')} is not in the price history "
+                             f"({a}; {y}), so the first-year windows cannot be read.", style={"color": AMBER, "fontSize": "11px"}))
     else:
+        kids.append(html.Div(f"First-year bars: {nbase.get('source')} (history from {nbase.get('history_from')}).",
+                             style={"color": MUTED, "fontSize": "11px"}))
         kids.append(_table(["Window", "Dates", "High", "Low"],
                            [[w["window"], w["from"] + ("" if w["to"] == w["from"] else f" to {w['to']}"), f"${w['high']:.2f} ({w['high_date']})",
                              f"${w['low']:.2f} ({w['low_date']})"] for w in nbase.get("windows", [])]))

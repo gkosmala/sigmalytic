@@ -6,6 +6,7 @@ Every symbol-table field carries a source and status so nothing is shown as more
 from __future__ import annotations
 
 import math
+import time
 import random
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
@@ -255,6 +256,84 @@ def fetch_bars(symbol: str, years: int = 12, timeframe: str = "1Day") -> List[Di
     from backend import broker_market_data as bmd
     end = datetime.now(timezone.utc)
     return bmd.fetch_daily_bars([symbol], end - timedelta(days=int(365.25 * years) + 5), end, timeframe).get(symbol) or []
+
+
+# ── first-year bars for the natal base ──
+# Alpaca's history starts in 2016, so for most listings the first year after the IPO is not in it. The natal base then
+# reads the first year from Yahoo Finance's chart history, whose highs and lows are split-adjusted like Alpaca's bars.
+# History never changes, so each symbol is fetched once per process (a failure is retried after an hour).
+_LISTING_CACHE: Dict[str, Dict[str, Any]] = {}
+_LISTING_RETRY_S = 3600
+
+
+def _yahoo_symbol(symbol: str) -> str:
+    return symbol.replace(".", "-")
+
+
+def fetch_listing_year_bars(symbol: str, ipo_date: str) -> Dict[str, Any]:
+    """Daily bars from just before the listing date to about 13 months after it, from Yahoo Finance.
+    Returns {"bars": [...], "first": first bar date or None, "error": text or None}."""
+    hit = _LISTING_CACHE.get(symbol)
+    if hit and (hit["bars"] or time.time() - hit["at"] < _LISTING_RETRY_S):
+        return hit
+    out: Dict[str, Any] = {"bars": [], "first": None, "error": None, "at": time.time()}
+    try:
+        import requests
+        d0 = datetime.combine(date.fromisoformat(ipo_date), datetime.min.time(), tzinfo=timezone.utc)
+        p1 = int((d0 - timedelta(days=5)).timestamp())
+        p2 = int((d0 + timedelta(days=400)).timestamp())
+        r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{_yahoo_symbol(symbol)}",
+                         params={"period1": p1, "period2": p2, "interval": "1d", "events": "split"},
+                         headers={"User-Agent": "Mozilla/5.0 SigmalyticAstro/1.0"}, timeout=10)
+        if not r.ok:
+            raise ValueError(f"HTTP {r.status_code}")
+        res = ((r.json() or {}).get("chart") or {}).get("result") or []
+        if not res:
+            raise ValueError("no data")
+        ts = res[0].get("timestamp") or []
+        q = ((res[0].get("indicators") or {}).get("quote") or [{}])[0]
+        bars = []
+        for i, t in enumerate(ts):
+            h, l = (q.get("high") or [None] * len(ts))[i], (q.get("low") or [None] * len(ts))[i]
+            if h is None or l is None:
+                continue
+            day = datetime.fromtimestamp(t, timezone.utc).astimezone(ET).date().isoformat()
+            bars.append({"t": day, "o": (q.get("open") or [None] * len(ts))[i], "h": float(h), "l": float(l),
+                         "c": (q.get("close") or [None] * len(ts))[i], "v": (q.get("volume") or [None] * len(ts))[i]})
+        out["bars"] = bars
+        out["first"] = bars[0]["t"] if bars else None
+        if not bars:
+            out["error"] = "no bars in the listing year"
+    except Exception as e:
+        out["error"] = str(e)[:160]
+    _LISTING_CACHE[symbol] = out
+    return out
+
+
+def natal_base_for(symbol: str, ipo_date: str, before: List[Dict[str, Any]], day: str) -> Dict[str, Any]:
+    """Natal base from the Alpaca bars when they reach the listing date, otherwise from Yahoo's first-year bars."""
+    alpaca_first = str(before[0]["t"])[:10] if before else None
+    base = gx.natal_base(ipo_date, before)
+    if base.get("history_starts_at_listing"):
+        base.update(source="Alpaca", history_from=alpaca_first)
+        return base
+    ly = fetch_listing_year_bars(symbol, ipo_date)
+    yb = [b for b in ly["bars"] if b["t"] < day]
+    if yb:
+        alt = gx.natal_base(ipo_date, yb)
+        if alt.get("history_starts_at_listing"):
+            alt.update(source="Yahoo Finance (split-adjusted)", history_from=ly["first"])
+            return alt
+    base.update(source=None, alpaca_from=alpaca_first, yahoo_from=ly.get("first"), yahoo_error=ly.get("error"))
+    return base
+
+
+def natal_base_unavailable_text(nbase: Dict[str, Any], ipo_date: str) -> str:
+    y = (f"Yahoo Finance's history starts {nbase['yahoo_from']}" if nbase.get("yahoo_from")
+         else f"Yahoo Finance could not be reached ({nbase.get('yahoo_error') or 'no data'})")
+    a = f"Alpaca's starts {nbase['alpaca_from']}" if nbase.get("alpaca_from") else "Alpaca has no history"
+    return (f"Not available: the first year after the listing on {ipo_date} is not in the price history "
+            f"({a}; {y}), so the first-year windows cannot be read.")
 
 
 # ── event study ──
@@ -677,8 +756,9 @@ def report(symbol: str, day: str, pivots_since: str = "2020-01-01", unit: Option
         return best.astimezone(ET) if best else None
 
     nb = gx.natal_breakout(row["ipo_date"], day, before, ref, band)
-    nbase = gx.natal_base(row["ipo_date"], before)
+    nbase = natal_base_for(symbol, row["ipo_date"], before, day)
     nbase["levels"] = gx.natal_base_levels(nbase, ref, band)
+    nbase["ipo_date"] = row["ipo_date"]
     static_nb = [{"price": x["price"], "family": "natal_breakout", "label": x["label"]} for x in nb["levels"]]
     cosmo = gx.cosmogram(ae.positions(open_t, lat, lon_, elev), natal, ae.ASPECTS, ref=ref, unit=unit, band=band,
                          exact_fn=None if with_levels else exact_fn, day=day)
@@ -834,8 +914,9 @@ def gann_extra_text(r: Dict[str, Any]) -> List[str]:
     nbase = r.get("natal_base") or {}
     L.append("3e3. NATAL BASE (owner-supplied: highs and lows made inside the natal windows of the first year after listing, carried forward as support and resistance)")
     if not nbase.get("history_starts_at_listing"):
-        L.append("   Not available: the Alpaca history fetched does not reach back to the listing date, so the first-year windows cannot be read.")
+        L.append("   " + natal_base_unavailable_text(nbase, nbase.get("ipo_date", "?")))
     else:
+        L.append(f"   First-year bars: {nbase.get('source')} (history from {nbase.get('history_from')}).")
         for w in nbase.get("windows", []):
             L.append(f"   {w['window']} ({w['from']}" + (f" to {w['to']}" if w['to'] != w['from'] else "") + f"): high ${w['high']:.2f} ({w['high_date']}), low ${w['low']:.2f} ({w['low_date']})")
         if nbase.get("missing"):

@@ -692,3 +692,55 @@ def test_iwm_entry_and_report():
     assert r["ipo_date"] == "2000-05-22" and abs(r["lat"] - (41 + 52 / 60 + 5 / 3600)) < 1e-6 and abs(r["lon"] + (87 + 39 / 60 + 54 / 3600)) < 1e-6 and r["elev_m"] == 181
     rep = ar.report("IWM", _bars(2100)[1500]["t"][:10], bars=_bars(2100), with_levels=True)
     assert "REPORT: IWM (iShares Russell 2000 ETF" in rep["draft"] and "2000-05-22 13:30 UTC" in rep["draft"]
+
+
+def test_natal_base_reads_the_first_year_from_yahoo_when_alpaca_starts_later(monkeypatch):
+    import json as _json
+    import time as _time
+    from datetime import date as _date, datetime as _dt, timedelta as _td, timezone as _tz
+    from backend import astro_research as ar
+    ipo = "2012-05-18"
+    d0 = _date.fromisoformat(ipo)
+    days = [d0 + _td(days=i) for i in range(400) if (d0 + _td(days=i)).weekday() < 5]
+    ts = [int(_dt(d.year, d.month, d.day, 14, 30, tzinfo=_tz.utc).timestamp()) for d in days]
+    seen = {}
+
+    class R:
+        ok = True
+        def json(self):
+            n = len(ts)
+            return {"chart": {"result": [{"timestamp": ts, "indicators": {"quote": [{
+                "open": [30.0] * n, "close": [30.0] * n, "volume": [1] * n,
+                "high": [30.0 + (i % 50) / 10 for i in range(n)], "low": [29.0 - (i % 40) / 10 for i in range(n)]}]}}]}}
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen["url"] = url
+        return R()
+    import requests
+    monkeypatch.setattr(requests, "get", fake_get)
+    ar._LISTING_CACHE.clear()
+    alpaca = [{"t": f"2016-01-{i + 4:02d}", "h": 100.0, "l": 99.0, "o": 99.5, "c": 99.8} for i in range(20)]
+    base = ar.natal_base_for("META", ipo, alpaca, "2026-11-30")
+    assert seen["url"].endswith("/chart/META")
+    assert base["history_starts_at_listing"] and base["source"].startswith("Yahoo") and base["history_from"] == ipo
+    assert base["windows"] and all(w["high"] >= 30.0 for w in base["windows"])
+    ar._LISTING_CACHE.clear()
+    ar.natal_base_for("BRK.B", "1996-05-09", alpaca, "2026-11-30")
+    assert seen["url"].endswith("/chart/BRK-B")                         # Yahoo's spelling of the class B ticker
+
+
+def test_natal_base_explains_when_no_source_reaches_the_listing(monkeypatch):
+    from backend import astro_research as ar
+
+    class R:
+        ok = True
+        def json(self):
+            return {"chart": {"result": [{"timestamp": [1470000000], "indicators": {"quote": [{"open": [1], "close": [1], "volume": [1], "high": [1.0], "low": [1.0]}]}}]}}
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *a, **k: R())
+    ar._LISTING_CACHE.clear()
+    alpaca = [{"t": "2016-01-04", "h": 10.0, "l": 9.0, "o": 9.5, "c": 9.8}]
+    base = ar.natal_base_for("DELL", "1988-06-22", alpaca, "2026-11-30")
+    assert not base["history_starts_at_listing"]
+    text = ar.natal_base_unavailable_text(base, "1988-06-22")
+    assert "listing on 1988-06-22" in text and "Alpaca's starts 2016-01-04" in text and "Yahoo Finance's history starts 2016-07-31" in text
