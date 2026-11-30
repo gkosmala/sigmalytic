@@ -462,12 +462,44 @@ def hierarchy_context(schedules: Dict[str, Dict[str, Any]]) -> List[Dict[str, An
 
 
 # ── market data ──
+# SPX and ES are not available from Alpaca, and the platform's Tastytrade feed is not entitled to SPX index data.
+# They load from Yahoo Finance's daily chart history, the source the article's own projector uses.
+YAHOO_SYMBOLS = {"SPX": "^GSPC", "^GSPC": "^GSPC", "$SPX": "^GSPC", "ES": "ES=F", "/ES": "ES=F", "ES=F": "ES=F"}
+YAHOO_LABELS = {"^GSPC": "S&P 500 cash index (Yahoo Finance ^GSPC)", "ES=F": "E-mini S&P 500 continuous front month (Yahoo Finance ES=F)"}
+
+
+def _yahoo_bars(ysym: str, start: datetime, end: datetime) -> List[Dict[str, Any]]:
+    import requests
+    r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ysym}",
+                     params={"period1": int(start.timestamp()), "period2": int(end.timestamp()) + 86400, "interval": "1d"},
+                     headers={"User-Agent": "Mozilla/5.0 SigmalyticAstro/1.0"}, timeout=15)
+    if not r.ok:
+        raise ValueError(f"Yahoo Finance HTTP {r.status_code}")
+    res = ((r.json() or {}).get("chart") or {}).get("result") or []
+    if not res:
+        raise ValueError("Yahoo Finance returned no data")
+    ts = res[0].get("timestamp") or []
+    q = ((res[0].get("indicators") or {}).get("quote") or [{}])[0]
+    col = lambda k: q.get(k) or [None] * len(ts)
+    o, h, l, c, v = col("open"), col("high"), col("low"), col("close"), col("volume")
+    et = ZoneInfo("America/New_York")
+    out = []
+    for i, t in enumerate(ts):
+        if h[i] is None or l[i] is None:
+            continue
+        out.append({"t": datetime.fromtimestamp(t, timezone.utc).astimezone(et).date().isoformat(),
+                    "o": o[i], "h": float(h[i]), "l": float(l[i]), "c": c[i], "v": v[i]})
+    return out
+
+
 def fetch_bars(symbol: str, years: int = 3) -> List[Dict[str, Any]]:
     sym = symbol.strip().upper()
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=int(365.25 * years) + 5)
     if sym in ("BTC", "BTC/USD", "BTCUSD"):
         return _crypto_bars("BTC/USD", start, end)
+    if sym in YAHOO_SYMBOLS:
+        return _yahoo_bars(YAHOO_SYMBOLS[sym], start, end)
     from backend import broker_market_data as bmd
     return bmd.fetch_daily_bars([sym], start, end).get(sym) or []
 
@@ -590,12 +622,17 @@ def run(p: Dict[str, Any]) -> Dict[str, Any]:
         return count_22(str(p.get("anchor") or ""), str(p.get("end") or ""))
     if tool == "projector":
         manual = parse_manual_pivots(p.get("manual_pivots") or "")
+        src_label = "typed"
         detected: List[Dict[str, Any]] = []
         sym = str(p.get("symbol") or "").strip().upper()
         if sym:
-            bars = fetch_bars(sym, max(1, min(int(p.get("years") or 2), 15)))
+            try:
+                bars = fetch_bars(sym, max(1, min(int(p.get("years") or 2), 15)))
+            except Exception as exc:
+                return {"ok": False, "error": f"Could not load {sym} daily bars: {str(exc)[:160]}"}
             if not bars:
                 return {"ok": False, "error": f"No daily bars returned for {sym}."}
+            src_label = (YAHOO_LABELS[YAHOO_SYMBOLS[sym]] + " daily bars") if sym in YAHOO_SYMBOLS else f"{sym} daily bars"
             detected = find_pivots(bars, int(p.get("strength") or 10), (str(p.get("since") or "") or None))
         pivots = sorted(detected + manual, key=lambda x: (x["date"], x["type"]))
         if not pivots:
@@ -605,10 +642,9 @@ def run(p: Dict[str, Any]) -> Dict[str, Any]:
                       _tol(p.get("cluster_days")))
         if res.get("ok"):
             res["pivots"] = [{**x, "adjusted_price": round(x["price"] * float(p.get("multiplier")), 6),
-                              "source": "typed" if x in manual else f"{sym} daily bars"} for x in pivots]
+                              "source": "typed" if x in manual else src_label} for x in pivots]
             res["symbol"] = sym
-            res["data_note"] = ("Alpaca has no SPX cash index or E-mini futures data; SPY is the ETF (about one tenth of SPX), "
-                                "so its multiplier scale differs from the article's SPX examples. Type SPX pivots by hand "
-                                "to reproduce the article exactly.") if sym == "SPY" else ""
+            res["data_note"] = ("SPY is the ETF (about one tenth of SPX), so its multiplier scale differs from the article's SPX "
+                                "examples. Enter SPX as the symbol to work in the article's scale.") if sym == "SPY" else ""
         return res
     return {"ok": False, "error": f"Unknown tool '{tool}'."}

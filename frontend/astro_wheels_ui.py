@@ -105,7 +105,7 @@ def build_card(inp: dict, btn: dict, card) -> html.Div:
                                                                min=0, step=0.05, style={**inp, "width": "170px"})),
             field("Convergence window, hours (yours)", dcc.Input(id="aw-win", type="number", placeholder="blank = off", min=0,
                                                                 style={**inp, "width": "150px"})),
-            field("Chart symbol", dcc.Input(id="aw-chart-sym", type="text", value="SPY", style={**inp, "width": "90px"})),
+            field("Chart symbol", dcc.Input(id="aw-chart-sym", type="text", value="SPX", style={**inp, "width": "90px"})),
             field("Moon anchor longitude (optional)", dcc.Input(id="aw-anchor-lon", type="text", placeholder="e.g. 116.6767",
                                                                style={**inp, "width": "150px"})),
             field("Mercury 45° label", dcc.Dropdown(id="aw-first45", options=[{"label": x, "value": x} for x in ("high", "low")],
@@ -122,12 +122,12 @@ def build_card(inp: dict, btn: dict, card) -> html.Div:
         html.Details([
             html.Summary("π/4 Projector settings", style={"fontSize": "11px", "color": MUTED, "cursor": "pointer"}),
             html.Div([
-                field("Symbol (stock or BTC)", dcc.Input(id="aw-p-sym", type="text", value="SPY", style={**inp, "width": "90px"})),
+                field("Symbol (stock, SPX, ES or BTC)", dcc.Input(id="aw-p-sym", type="text", value="SPX", style={**inp, "width": "90px"})),
                 field("Years of bars", dcc.Input(id="aw-p-years", type="number", value=2, min=1, max=15, style={**inp, "width": "70px"})),
                 field("Bar strength N", dcc.Input(id="aw-p-n", type="number", value=10, min=1, max=60, style={**inp, "width": "70px"})),
                 field("Pivots since", dcc.Input(id="aw-p-since", type="text", placeholder="YYYY-MM-DD", style={**inp, "width": "110px"})),
                 field("Multiplier", dcc.Dropdown(id="aw-p-mult", options=[{"label": str(m), "value": m} for m in (0.1, 0.01, 0.001, 0.0001)],
-                                                 value=0.01, clearable=False, style={**_DD, "width": "100px"})),
+                                                 value=0.001, clearable=False, style={**_DD, "width": "100px"})),
                 field("Cycles", dcc.Input(id="aw-p-cyc", type="number", value=8, min=1, max=64, style={**inp, "width": "70px"})),
                 field("Mode", dcc.Dropdown(id="aw-p-mode", options=[{"label": "Days", "value": "days"}, {"label": "Hours", "value": "hours"}],
                                            value="days", clearable=False, style={**_DD, "width": "90px"})),
@@ -139,8 +139,9 @@ def build_card(inp: dict, btn: dict, card) -> html.Div:
                 dcc.Checklist(id="aw-p-even", options=[{"label": " Even cycles only (90° cardinal cross)", "value": "y"}], value=[],
                               style={"fontSize": "11px", "color": WHITE, "display": "inline-block", "marginTop": "18px"}),
             ]),
-            _note("Typed pivots (one per line: YYYY-MM-DD, HIGH|LOW, price). Alpaca has no SPX cash or E-mini data, so type SPX pivots "
-                  "here to work in the article's scale. Leave the symbol blank to use typed pivots only."),
+            _note("Symbols: any Alpaca stock or ETF, BTC, SPX (S&P 500 cash index) or ES (E-mini continuous front month). SPX and ES "
+                  "load from Yahoo Finance, the article's own data source. Typed pivots (one per line: YYYY-MM-DD, HIGH|LOW, price) "
+                  "are added to the ones found in the bars; leave the symbol blank to use typed pivots only."),
             dcc.Textarea(id="aw-p-manual", placeholder="2026-06-02, HIGH, 7620", style={**inp, "width": "520px", "height": "60px"}),
         ], style={"marginBottom": "10px"}),
         html.Div([

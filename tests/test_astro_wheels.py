@@ -202,3 +202,34 @@ def test_entered_moon_anchor_row_has_zero_increment_and_spy_note_only_for_spy():
     assert res["rows"][0]["increment_deg"] == 0 and res["rows"][1]["increment_deg"] == 45
     typed = w.run({"tool": "projector", "symbol": "", "manual_pivots": "2025-10-09, HIGH, 6764.58", "multiplier": 0.001})
     assert typed["ok"] and typed["data_note"] == ""
+
+
+def test_spx_and_es_load_from_yahoo_and_find_pivots(monkeypatch):
+    import requests
+    from datetime import date as _d, datetime as _dt, timedelta as _td, timezone as _tz
+    days = [_d(2025, 6, 2) + _td(days=i) for i in range(200)]
+    days = [d for d in days if d.weekday() < 5]
+    highs = [6000 + 300 * math.sin(i / 9) for i in range(len(days))]
+    seen = []
+
+    class R:
+        ok = True
+        def json(self):
+            return {"chart": {"result": [{"timestamp": [int(_dt(d.year, d.month, d.day, 14, 30, tzinfo=_tz.utc).timestamp()) for d in days],
+                                          "indicators": {"quote": [{"open": highs, "close": highs, "volume": [0] * len(days),
+                                                                    "high": [h + 20 for h in highs], "low": [h - 20 for h in highs]}]}}]}}
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen.append(url)
+        return R()
+    monkeypatch.setattr(requests, "get", fake_get)
+    res = w.run({"tool": "projector", "symbol": "SPX", "years": 1, "strength": 10, "multiplier": 0.001, "max_cycle": 2})
+    assert res["ok"] and seen[-1].endswith("/chart/^GSPC")
+    assert res["pivots"] and all(p["source"].startswith("S&P 500 cash index (Yahoo Finance ^GSPC)") for p in res["pivots"])
+    assert {p["type"] for p in res["pivots"]} == {"HIGH", "LOW"} and res["data_note"] == ""
+    assert all(5600 < p["price"] < 6400 for p in res["pivots"])
+    w.fetch_bars("ES", 1)
+    assert seen[-1].endswith("/chart/ES=F")
+    monkeypatch.setattr(requests, "get", lambda *a, **k: type("X", (), {"ok": False, "status_code": 429})())
+    bad = w.run({"tool": "projector", "symbol": "SPX", "multiplier": 0.001})
+    assert not bad["ok"] and "Could not load SPX daily bars: Yahoo Finance HTTP 429" in bad["error"]
