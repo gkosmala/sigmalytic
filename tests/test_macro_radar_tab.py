@@ -22,18 +22,67 @@ def test_page_is_sandboxed_and_limited_to_its_sources():
     assert r.status_code == 200
     csp = r.headers["Content-Security-Policy"]
     assert csp.startswith("sandbox allow-scripts") and "allow-same-origin" not in csp and "allow-downloads" in csp
-    assert "connect-src https://api.allorigins.win https://corsproxy.io https://api.gold-api.com;" in csp
+    assert "connect-src https://sigmalytic-backend.onrender.com;" in csp      # only the platform backend
     assert "X-Sigmalytic-CSP" not in r.headers
     body = r.get_data(as_text=True)
     assert "SIGMALYTIC QUANT CORPORATION — Macro Early Warning Radar" in body and "function refresh()" in body
+    assert "const MACRO_API='https://sigmalytic-backend.onrender.com/api/macro-radar';" in body
 
 
 def test_live_layer_sources_and_original_scoring_kept():
     html = open(os.path.join(ROOT, "frontend", "terminal", "macro_warning_radar.html"), encoding="utf-8").read()
-    for marker in ("BAMLH0A0HYM2", "T10Y2Y", "DX-Y.NYB", "^VIX", "CL=F", "^TNX", "^GSPC", "goldApi('XAU')", "goldApi('XAG')", "api.gold-api.com/price/"):
-        assert marker in html
-    assert "50.14348112*Math.pow(eur,-0.576)" in html   # ICE DXY formula fallback
+    assert "fetch(MACRO_API+'/inputs'" in html and "allorigins" not in html and "corsproxy" not in html
     assert "const aggregate=scores.reduce((s,x,i)=>s+x*channels[i].weight/100,0)" in html   # original scoring untouched
+    src = open(os.path.join(ROOT, "backend", "macro_radar_service.py"), encoding="utf-8").read()
+    for marker in ("BAMLH0A0HYM2", "T10Y2Y", "DX-Y.NYB", "^VIX", "CL=F", "^TNX", "^GSPC", "^BCOM", "gold-api.com/price/"):
+        assert marker in src
+    assert "50.14348112 * eur ** -0.576" in src                                          # ICE DXY formula fallback
+
+
+def test_backend_inputs_follow_the_source_order(monkeypatch):
+    import importlib
+    import math
+    import time as _t
+    import requests
+    sys.path.insert(0, ROOT)
+    from backend import macro_radar_service
+    svc = importlib.reload(macro_radar_service)
+    monkeypatch.setenv("FRED_API_KEY", "k")
+    now = int(_t.time())
+
+    class R:
+        def __init__(self, body, ok=True, status=200):
+            self._b, self.ok, self.status_code = body, ok, status
+        def json(self):
+            return self._b
+
+    def chart(price):
+        n = 80
+        return {"chart": {"result": [{"meta": {"regularMarketPrice": price, "regularMarketTime": now},
+                                      "timestamp": [now - 86400 * (n - i) for i in range(n)],
+                                      "indicators": {"quote": [{"close": [price] * n, "high": [price * 1.01] * n}]}}]}}
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        if "finance.yahoo.com" in url:
+            sym = url.split("/chart/")[1]
+            if sym == "DX-Y.NYB":
+                return R({}, ok=False, status=429)                                    # forces the H.10 formula fallback
+            return R(chart({"^VIX": 18.0, "GC=F": 4000, "SI=F": 50, "CL=F": 70.0, "^BCOM": 110.0, "^TNX": 4.5, "^GSPC": 6800.0}[sym]))
+        if "gold-api.com" in url:
+            return R({"price": 4100.5 if url.endswith("XAU") else 51.2, "updatedAt": "2026-11-30T12:00:00Z"})
+        sid = params["series_id"]
+        vals = {"BAMLH0A0HYM2": 3.1, "T10Y2Y": 0.55, "DEXUSEU": 1.10, "DEXJPUS": 150, "DEXUSUK": 1.30, "DEXCAUS": 1.38,
+                "DEXSDUS": 10.5, "DEXSZUS": 0.88}[sid]
+        return R({"observations": [{"date": f"2026-10-{d:02d}", "value": str(vals)} for d in range(1, 31)]})
+    monkeypatch.setattr(requests, "get", fake_get)
+    data = svc.inputs()
+    ch = data["channels"]
+    assert ch["vix"]["value"] == 18.0 and "Yahoo" in ch["vix"]["source"]
+    assert ch["hy"]["value"] == 3.1 and "FRED BAMLH0A0HYM2" in ch["hy"]["source"]
+    assert math.isclose(ch["dxy"]["value"], 102.9, abs_tol=0.1) and "H.10" in ch["dxy"]["source"]
+    assert ch["gold"]["value"] == 4100.5 and "gold-api" in ch["gold"]["source"]
+    assert ch["yield"]["value"] == 4.5 and ch["curve"]["value"] == 0.55
+    assert data["equity"]["trend"] in ("rising", "sideways", "falling") and data["prior"]["value"] == 0.55
 
 
 def test_other_pages_keep_the_platform_policy():

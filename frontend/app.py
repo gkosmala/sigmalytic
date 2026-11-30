@@ -11202,7 +11202,7 @@ if _es_terminal is not None:
 if _horizonx is not None:
     _horizonx.register_route(server)      # HorizonX monitor page (sandboxed; shown in its tab's iframe)
 if _macro_radar is not None:
-    _macro_radar.register_route(server)   # Macro Early Warning Radar page (sandboxed; shown in its tab's iframe)
+    _macro_radar.register_route(server, BACKEND_HTTP)   # Macro Early Warning Radar page (sandboxed; shown in its tab's iframe)
 if _ai_radar is not None:
     _ai_radar.register_route(server, BACKEND_HTTP)   # AI Enterprise radar dashboard (readings from the backend)
 if _fin_radar is not None:
