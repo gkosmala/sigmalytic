@@ -34,7 +34,7 @@ def test_live_layer_sources_and_original_scoring_kept():
     assert "fetch(MACRO_API+'/inputs'" in html and "allorigins" not in html and "corsproxy" not in html
     assert "const aggregate=scores.reduce((s,x,i)=>s+x*channels[i].weight/100,0)" in html   # original scoring untouched
     src = open(os.path.join(ROOT, "backend", "macro_radar_service.py"), encoding="utf-8").read()
-    for marker in ("BAMLH0A0HYM2", "T10Y2Y", "DX-Y.NYB", "^VIX", "CL=F", "^TNX", "^GSPC", "^BCOM", "gold-api.com/price/"):
+    for marker in ("BAMLH0A0HYM2", "T10Y2Y", "DX-Y.NYB", "^VIX", "CL=F", "^TNX", "^GSPC", "BCI", "DJP", "DTB3", "gold-api.com/price/"):
         assert marker in src
     assert "50.14348112 * eur ** -0.576" in src                                          # ICE DXY formula fallback
 
@@ -67,11 +67,11 @@ def test_backend_inputs_follow_the_source_order(monkeypatch):
             sym = url.split("/chart/")[1]
             if sym == "DX-Y.NYB":
                 return R({}, ok=False, status=429)                                    # forces the H.10 formula fallback
-            return R(chart({"^VIX": 18.0, "GC=F": 4000, "SI=F": 50, "CL=F": 70.0, "^BCOM": 110.0, "^TNX": 4.5, "^GSPC": 6800.0}[sym]))
+            return R(chart({"^VIX": 18.0, "GC=F": 4000, "SI=F": 50, "CL=F": 70.0, "BCI": 22.0, "DJP": 50.0, "^TNX": 4.5, "^GSPC": 6800.0}[sym]))
         if "gold-api.com" in url:
             return R({"price": 4100.5 if url.endswith("XAU") else 51.2, "updatedAt": "2026-11-30T12:00:00Z"})
         sid = params["series_id"]
-        vals = {"BAMLH0A0HYM2": 3.1, "T10Y2Y": 0.55, "DEXUSEU": 1.10, "DEXJPUS": 150, "DEXUSUK": 1.30, "DEXCAUS": 1.38,
+        vals = {"DTB3": 4.0, "BAMLH0A0HYM2": 3.1, "T10Y2Y": 0.55, "DEXUSEU": 1.10, "DEXJPUS": 150, "DEXUSUK": 1.30, "DEXCAUS": 1.38,
                 "DEXSDUS": 10.5, "DEXSZUS": 0.88}[sid]
         return R({"observations": [{"date": f"2026-10-{d:02d}", "value": str(vals)} for d in range(1, 31)]})
     monkeypatch.setattr(requests, "get", fake_get)
@@ -98,3 +98,46 @@ def test_iframe_and_routing():
     i = src.index('    if tab == "macro_radar":')
     assert "if not tab_switched:" in src[i:i + 300]
     assert "'tab-macro_radar'" in src and 'Input("tab-macro_radar","n_clicks")' in src
+
+
+def test_bcom_estimate_from_the_etf_recovers_the_index(monkeypatch):
+    """Build a BCOM path, its total-return version (plus T-bill interest) and an ETF on it (minus a 0.26% fee);
+    the estimate from the ETF must land back on BCOM."""
+    import importlib
+    import requests
+    from datetime import date as _d, datetime as _dt, timedelta as _td, timezone as _tz
+    sys.path.insert(0, ROOT)
+    from backend import macro_radar_service
+    svc = importlib.reload(macro_radar_service)
+    monkeypatch.setenv("FRED_API_KEY", "k")
+    monkeypatch.setenv("BCOM_ANCHOR", "2026-01-05,110")
+    anchor = _d(2026, 1, 5)
+    days = [anchor + _td(days=i) for i in range(0, 320)]
+    rate = 4.0
+    bcom = {d: 110 * (1 + 0.0007 * i) for i, d in enumerate(days)}           # the "true" index
+    growth = {d: svc.tbill_growth([{"d": "2026-01-01", "v": rate}], anchor, d) for d in days}
+    etf = {d: 20.0 * (bcom[d] / 110) * growth[d] * (1 - 0.0026) ** ((d - anchor).days / 365.25) for d in days}
+    trading = [d for d in days if d.weekday() < 5]
+    last = trading[-1]
+
+    class R:
+        def __init__(self, body, ok=True):
+            self._b, self.ok, self.status_code = body, ok, 200
+        def json(self):
+            return self._b
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        if "/chart/BCI" in url:
+            ts = [int(_dt(d.year, d.month, d.day, 21, 0, tzinfo=_tz.utc).timestamp()) for d in trading]
+            return R({"chart": {"result": [{"meta": {"regularMarketPrice": etf[last], "regularMarketTime": ts[-1]},
+                                            "timestamp": ts, "indicators": {"quote": [{"close": [etf[d] for d in trading]}]}}]}})
+        if "series_id" in (params or {}) and params["series_id"] == "DTB3":
+            return R({"observations": [{"date": "2026-01-01", "value": str(rate)}]})
+        return R({}, ok=False)
+    monkeypatch.setattr(requests, "get", fake_get)
+    m = svc._Memo()
+    # run only the commodity plan through the real code path
+    data = svc._build()
+    got = data["channels"]["commodity"]
+    assert "BCOM estimated from BCI" in got["source"] and "anchored to BCOM 110 on 2026-01-05" in got["source"]
+    assert abs(got["value"] / bcom[last] - 1) < 0.001                         # within 0.1% of the true index

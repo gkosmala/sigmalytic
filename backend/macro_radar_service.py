@@ -71,6 +71,22 @@ def _fred(series: str) -> List[Dict[str, Any]]:
     return rows
 
 
+def _fred_since(series: str, start: date) -> List[Dict[str, Any]]:
+    key = os.getenv("FRED_API_KEY", "")
+    if not key:
+        raise ValueError("FRED_API_KEY is not set")
+    r = requests.get("https://api.stlouisfed.org/fred/series/observations",
+                     params={"series_id": series, "api_key": key, "file_type": "json", "observation_start": start.isoformat()},
+                     timeout=15)
+    if not r.ok:
+        raise ValueError(f"FRED API HTTP {r.status_code}")
+    rows = [{"d": o["date"], "v": float(o["value"])} for o in ((r.json() or {}).get("observations") or [])
+            if o.get("value") not in (None, "", ".")]
+    if not rows:
+        raise ValueError(f"FRED {series}: no observations")
+    return rows
+
+
 def _gold_api(metal: str) -> Dict[str, Any]:
     r = requests.get(f"https://api.gold-api.com/price/{metal}", headers=UA, timeout=10)
     if not r.ok:
@@ -83,6 +99,67 @@ def _gold_api(metal: str) -> Dict[str, Any]:
     except Exception:
         ms = time.time() * 1000
     return {"price": price, "at": ms}
+
+
+# ── Bloomberg Commodity Index (BCOM) estimated from an ETF that tracks it ──
+# Free feeds do not carry BCOM itself (Yahoo has no index quote). BCI (abrdn Bloomberg All Commodity Strategy K-1 Free
+# ETF, 0.26% fee) and DJP (iPath ETN, 0.70% fee) track the BCOM *Total Return* index, which is BCOM plus the interest on
+# 3-month Treasury bills. The estimate takes the ETF's move since an anchor date, removes that T-bill interest (FRED
+# DTB3), adds back the fund fee, and scales it to one known BCOM value:
+#     BCOM_now = BCOM_anchor x (ETF_now / ETF_anchor) / T-bill growth(anchor -> now) x (1 + fee)^years
+# The anchor can be replaced with a newer BCOM close through the BCOM_ANCHOR setting, written "YYYY-MM-DD,value".
+DEFAULT_BCOM_ANCHOR = "2025-12-18,108.11"   # Bloomberg's published BCOM print, Dec 18 2025, 3:45 p.m. ET
+BCOM_ETFS = (("BCI", 0.0026), ("DJP", 0.0070))
+
+
+def bcom_anchor():
+    raw = os.getenv("BCOM_ANCHOR", "") or DEFAULT_BCOM_ANCHOR
+    try:
+        d, v = [x.strip() for x in raw.split(",", 1)]
+        return date.fromisoformat(d), float(v)
+    except Exception:
+        d, v = DEFAULT_BCOM_ANCHOR.split(",")
+        return date.fromisoformat(d), float(v)
+
+
+def _yahoo_closes_since(sym: str, start: date) -> Dict[str, Any]:
+    p1 = int(datetime.combine(start - timedelta(days=7), datetime.min.time(), tzinfo=timezone.utc).timestamp())
+    r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}",
+                     params={"interval": "1d", "period1": p1, "period2": int(time.time()) + 86400}, headers=UA, timeout=12)
+    if not r.ok:
+        raise ValueError(f"Yahoo HTTP {r.status_code}")
+    res = ((r.json() or {}).get("chart") or {}).get("result") or []
+    if not res or not res[0].get("timestamp"):
+        raise ValueError("Yahoo: no data")
+    q = ((res[0].get("indicators") or {}).get("quote") or [{}])[0]
+    ts, closes = res[0]["timestamp"], q.get("close") or []
+    from zoneinfo import ZoneInfo
+    et = ZoneInfo("America/New_York")
+    rows = [(datetime.fromtimestamp(t, timezone.utc).astimezone(et).date(), float(closes[i]))
+            for i, t in enumerate(ts) if i < len(closes) and closes[i] is not None]
+    meta = res[0].get("meta") or {}
+    price = meta.get("regularMarketPrice")
+    at = (meta.get("regularMarketTime") or 0) * 1000
+    return {"rows": rows, "price": float(price) if price is not None else rows[-1][1], "at": at}
+
+
+def tbill_growth(rates: List[Dict[str, Any]], start: date, end: date) -> float:
+    """Growth of $1 earning the 3-month T-bill rate (FRED DTB3, percent, discount basis) from start to end, accrued
+    per calendar day on an actual/360 basis; days without a published rate use the latest earlier rate."""
+    by_day = {date.fromisoformat(r["d"]): r["v"] for r in rates}
+    known = sorted(by_day)
+    if not known:
+        raise ValueError("no T-bill rates")
+    g, rate = 1.0, None
+    earlier = [d for d in known if d <= start]
+    rate = by_day[earlier[-1]] if earlier else by_day[known[0]]
+    d = start
+    while d < end:
+        if d in by_day:
+            rate = by_day[d]
+        g *= 1 + (rate / 100.0) / 360.0
+        d += timedelta(days=1)
+    return g
 
 
 class _Memo:
@@ -163,11 +240,28 @@ def _build() -> Dict[str, Any]:
         "silver": [lambda: {"value": g("XAG")["price"], "at": g("XAG")["at"], "source": "Silver spot (gold-api.com)"},
                    lambda: yahoo_point("SI=F", "COMEX silver futures, front month, via Yahoo (not spot)")],
         "oil": [lambda: yahoo_point("CL=F", "NYMEX WTI futures, front month, via Yahoo"), lambda: fred_point("DCOILWTICO", "WTI spot")],
-        "commodity": [lambda: yahoo_point("^BCOM", "Bloomberg Commodity Index (^BCOM) via Yahoo")],
+        "commodity": [lambda: bcom_from_etf(*BCOM_ETFS[0]), lambda: bcom_from_etf(*BCOM_ETFS[1])],
         "yield": [lambda: yahoo_point("^TNX", "Cboe 10-Year Yield (^TNX) via Yahoo", lambda v: v / 10 if v > 20 else v),
                   lambda: fred_point("DGS10", "10-Year Treasury yield")],
         "curve": [lambda: fred_point("T10Y2Y", "10Y minus 2Y Treasury spread"), curve_diff],
     }
+
+    def bcom_from_etf(sym: str, fee: float):
+        a_day, a_val = bcom_anchor()
+        h = m.get("ys:" + sym, lambda: _yahoo_closes_since(sym, a_day))
+        on_or_before = [(d, c) for d, c in h["rows"] if d <= a_day]
+        if not on_or_before:
+            raise ValueError(f"{sym}: no close on or before the anchor date")
+        etf_anchor = on_or_before[-1][1]
+        now_ms = h["at"] or time.time() * 1000
+        now_day = datetime.fromtimestamp(now_ms / 1000, timezone.utc).date()
+        rates = m.get("f:DTB3:" + a_day.isoformat(), lambda: _fred_since("DTB3", a_day - timedelta(days=10)))
+        growth = tbill_growth(rates, a_day, now_day)
+        years = (now_day - a_day).days / 365.25
+        v = a_val * (h["price"] / etf_anchor) / growth * (1 + fee) ** years
+        return {"value": v, "at": now_ms,
+                "source": f"BCOM estimated from {sym} (Yahoo), T-bill income removed (FRED DTB3), anchored to BCOM "
+                          f"{a_val:g} on {a_day.isoformat()}"}
 
     def run_plan(item):
         name, steps = item
