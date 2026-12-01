@@ -717,6 +717,12 @@ def get_gamma_matrix(symbol: str, spot_price: float = 0.0, feed: str = ""):
     )
     result["ok"] = True
     result["has_real_data"] = True
+    # Chart levels measured around the current price (backend/gamma/spot_levels.py).
+    try:
+        from backend.gamma.spot_levels import spot_levels
+        result["spot_levels"] = spot_levels(options_data, spot_price)
+    except Exception as exc:
+        result["spot_levels"] = {"notes": [f"spot levels failed: {str(exc)[:120]}"]}
 
     # FIX (2026-08-12): diagnostic fields to help distinguish, without
     # needing direct access to the deployed environment, whether
@@ -3043,6 +3049,7 @@ def weis_radar_chart_data(symbol: str, timeframe: str = "1Day", limit: int = 252
         # three fields as optional and simply doesn't draw a wall line
         # when the value is None.
         call_wall = put_wall = gamma_flip = None
+        levels_info = None
         try:
             if not include_options:  # Content Hub's extra timeframes do not need a second options-chain fetch
                 raise RuntimeError("options skipped")
@@ -3054,16 +3061,16 @@ def weis_radar_chart_data(symbol: str, timeframe: str = "1Day", limit: int = 252
                 chain = AlpacaOptionChainAdapter.fetch_chain(sym, spot_price=last_close)
                 options_data = chain.get("options_data") or []
                 if options_data:
-                    gamma_result = GammaStrikeMatrixEngine.build(
-                        options_data=options_data, symbol=sym, spot_price=last_close)
-                    if gamma_result.get("status") == "OK":
-                        top_calls = gamma_result.get("top_call_walls") or []
-                        top_puts = gamma_result.get("top_put_walls") or []
-                        call_wall = top_calls[0]["strike"] if top_calls else None
-                        put_wall = top_puts[0]["strike"] if top_puts else None
-                        gamma_flip = gamma_result.get("zero_gamma_level")
-        except Exception:
-            pass  # call_wall/put_wall/gamma_flip stay None -- chart still renders fine without them
+                    # Measured around the current price (backend/gamma/spot_levels.py): the chain-wide
+                    # strongest strikes could sit far off the chart, and the zero-gamma estimate needed
+                    # greeks the feed often lacks.
+                    from backend.gamma.spot_levels import spot_levels
+                    levels_info = spot_levels(options_data, last_close)
+                    call_wall = levels_info.get("call_wall")
+                    put_wall = levels_info.get("put_wall")
+                    gamma_flip = levels_info.get("gamma_flip")
+        except Exception as exc:
+            levels_info = {"notes": [f"options levels unavailable: {str(exc)[:120]}"]}
 
         # ADDED: weis_lines.py (PR #15) pivot/axis-line/trendline/channel/
         # apex/ice-line/confluence output, as an independent, optional
@@ -3122,6 +3129,7 @@ def weis_radar_chart_data(symbol: str, timeframe: str = "1Day", limit: int = 252
 
         return {"ok": True, "symbol": sym, "timeframe": timeframe, "bars": bars_out, "hits": hits,
                 "call_wall": call_wall, "put_wall": put_wall, "gamma_flip": gamma_flip,
+                "options_levels": levels_info,
                 "weis_lines": weis_lines_out, "trend_boxes": trend_boxes_out}
     except Exception as e:
         return {"ok": False, "error": str(e)[:300]}

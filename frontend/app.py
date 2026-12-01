@@ -3332,6 +3332,13 @@ def build_command_tab(live, candles, symbol, tf, quote_data=None, chart_hours="a
     call_wall_level = real_call_walls[0].get("strike") if (has_real_options and real_call_walls) else None
     put_wall_level = real_put_walls[0].get("strike") if (has_real_options and real_put_walls) else None
     gamma_pivot_level = real_gamma.get("zero_gamma_level") if has_real_options else None
+    # Chart levels follow the current price: call wall at/above it, put wall
+    # at/below it, gamma flip from a price sweep (backend/gamma/spot_levels.py).
+    _spot_lv = real_gamma.get("spot_levels") if has_real_options else None
+    if isinstance(_spot_lv, dict):
+        call_wall_level = _spot_lv.get("call_wall")
+        put_wall_level = _spot_lv.get("put_wall")
+        gamma_pivot_level = _spot_lv.get("gamma_flip")
     cp = pp = None
     if call_wall_level is not None and put_wall_level is not None:
         _cs = max(0.0, float(real_call_walls[0].get("call_wall_strength") or 0))
@@ -3342,7 +3349,7 @@ def build_command_tab(live, candles, symbol, tf, quote_data=None, chart_hours="a
     _regime = (real_gamma.get("net_gamma_regime") or "") if has_real_options else ""
     gamma_flip_subtitle = _REGIME_LABELS.get(_regime, _regime.replace("_", " ").title()) if _regime else "Not available"
     fb = _regime or "NO LIVE OPTIONS DATA"
-    if has_real_options and call_wall_level is not None and put_wall_level is not None:
+    if has_real_options and (call_wall_level is not None or put_wall_level is not None):
         options_note = f"Live options data — Alpaca chain snapshot, {real_gamma.get('contract_count', 0)} contracts."
     elif has_real_options:
         options_note = "Live options chain received, but it has no active gamma walls near the current price. Nothing is estimated."
@@ -9203,7 +9210,19 @@ function render() {
   // ---- Pattern hits (existing Weis Radar scan results) ----
   const lastDate = dates.length ? dates[dates.length-1] : null;
   const ALL_HITS = mergeHits(HITS, classifySpringsUpthrusts(RAW_BARS));
+  // Each current-signal line follows its own chip/checkbox, like the
+  // historical markers below: switched off means not drawn.
+  const HIT_CHECKBOX_PREFIX = [['SPRING','sig_spring'],['UPTHRUST','sig_upthrust'],
+    ['BREAKOUT','sig_breakout'],['BREAKDOWN','sig_breakdown'],['3BAR','sig_3bar']];
+  const hitEnabled = (type) => {
+    const t = String(type || '').toUpperCase();
+    const hit = HIT_CHECKBOX_PREFIX.find(([p]) => t.startsWith(p));
+    if (!hit) return true;
+    const cb = document.getElementById(hit[1]);
+    return !cb || cb.checked;
+  };
   for (const h of ALL_HITS) {
+    if (!hitEnabled(h.type)) continue;
     const color = PATTERN_COLORS[h.type] || '#94a3b8';
     const level = h.level;
     const eventDate = h.date || lastDate; // Spring/Upthrust have no date -- always "today" by design
