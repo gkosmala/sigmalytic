@@ -67,6 +67,7 @@
   .AIRMAR { background: rgba(234,179,8,.2); color: #fde047; }
   .CYB { background: rgba(168,85,247,.18); color: #d8b4fe; }
   .BIO { background: rgba(236,72,153,.18); color: #f9a8d4; }
+  .INTL { background: rgba(99,102,241,.2); color: #c7d2fe; }
 
   .mini-form { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
   .mini-form input, .mini-form select { flex: 1; padding: 6px 8px; font-size: 0.8rem; min-width: 60px; }
@@ -186,7 +187,13 @@
   <div class="controls">
     <input type="text" id="q" placeholder="Filter region, port, flight, terror, crop..." onkeyup="render()">
     <select id="cat" onchange="render()">
-      <option value="ALL">All Domains (16 Sources)</option>
+      <option value="ALL" id="catAll">All Domains</option>
+      <option value="INTL">Regional Press — All Regions</option>
+      <option value="REG:SEA">Regional Press — Southeast Asia</option>
+      <option value="REG:LATAM">Regional Press — Latin America</option>
+      <option value="REG:AFRICA">Regional Press — Africa</option>
+      <option value="REG:EUROPE">Regional Press — Europe</option>
+      <option value="REG:RUSSIA">Regional Press — Russia</option>
       <option value="SEC">Counterterrorism, Bombings &amp; Security</option>
       <option value="MIL">Military &amp; Kinetic Strikes</option>
       <option value="AIRMAR">Air &amp; Maritime Movements</option>
@@ -214,7 +221,7 @@
   <div class="kpi"><div class="kpi-lbl">Air &amp; Maritime</div><div class="kpi-val" style="color:#fde047" id="kAirMar">0</div></div>
   <div class="kpi"><div class="kpi-lbl">Orbital / Thermal</div><div class="kpi-val" style="color:var(--blue)" id="kSat">0</div></div>
   <div class="kpi"><div class="kpi-lbl">Weather / Crops</div><div class="kpi-val" style="color:var(--gold)" id="kDis">0</div></div>
-  <div class="kpi"><div class="kpi-lbl">Active Sources</div><div class="kpi-val" style="color:var(--grn)" id="kSrc">0/16</div></div>
+  <div class="kpi"><div class="kpi-lbl">Active Sources</div><div class="kpi-val" style="color:var(--grn)" id="kSrc">0</div></div>
 </div>
 
 <div class="layout">
@@ -308,8 +315,44 @@ const FEEDS = [
   { id:"f12", name:"ReliefWeb Disasters & Crops", type:"DIS", url:"https://reliefweb.int/disasters/rss.xml" },
   { id:"f13", name:"CISA Cyber Advisories", type:"CYB", url:"https://www.cisa.gov/cybersecurity-advisories/all.xml" },
   { id:"f14", name:"WHO Disease Outbreaks", type:"BIO", url:"https://www.who.int/rss-feeds/news-english.xml" },
-  { id:"f15", name:"NASA EONET Orbital Satellite", type:"SAT", url:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=20" }
+  { id:"f15", name:"NASA EONET Orbital Satellite", type:"SAT", url:"https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=20" },
+  // Regional English-language press
+  { id:"sea1", region:"SEA", name:"VnExpress International (Vietnam)", type:"INTL", url:"https://e.vnexpress.net/rss/news.rss" },
+  { id:"sea2", region:"SEA", name:"Malay Mail (Malaysia)", type:"INTL", url:"https://www.malaymail.com/feed/rss/malaysia" },
+  { id:"sea3", region:"SEA", name:"Philippine Daily Inquirer", type:"INTL", url:"https://www.inquirer.net/fullfeed" },
+  { id:"sea4", region:"SEA", name:"CNA (Singapore)", type:"INTL", url:"https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml" },
+  { id:"sea5", region:"SEA", name:"The Straits Times (Singapore)", type:"INTL", url:"https://www.straitstimes.com/news/asia/rss.xml" },
+  { id:"lat1", region:"LATAM", name:"MercoPress (South America)", type:"INTL", url:"https://en.mercopress.com/rss" },
+  { id:"lat2", region:"LATAM", name:"Buenos Aires Times (Argentina)", type:"INTL", url:"https://www.batimes.com.ar/feed" },
+  { id:"lat3", region:"LATAM", name:"Mexico News Daily", type:"INTL", url:"https://mexiconewsdaily.com/feed/" },
+  { id:"lat4", region:"LATAM", name:"The Rio Times (Brazil & region)", type:"INTL", url:"https://www.riotimesonline.com/feed/" },
+  { id:"lat5", region:"LATAM", name:"InSight Crime (security)", type:"INTL", url:"https://insightcrime.org/feed/" },
+  { id:"lat6", region:"LATAM", name:"Tico Times (Costa Rica)", type:"INTL", url:"https://ticotimes.net/feed" },
+  { id:"afr1", region:"AFRICA", name:"AllAfrica (pan-African)", type:"INTL", url:"https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf" },
+  { id:"afr2", region:"AFRICA", name:"Africanews", type:"INTL", url:"https://www.africanews.com/feed/rss" },
+  { id:"afr3", region:"AFRICA", name:"Premium Times (Nigeria)", type:"INTL", url:"https://www.premiumtimesng.com/feed" },
+  { id:"afr4", region:"AFRICA", name:"Daily Maverick (South Africa)", type:"INTL", url:"https://www.dailymaverick.co.za/dmrss/" },
+  { id:"eur1", region:"EUROPE", name:"Euronews", type:"INTL", url:"https://www.euronews.com/rss" },
+  { id:"eur2", region:"EUROPE", name:"DW (Germany)", type:"INTL", url:"https://rss.dw.com/rdf/rss-en-all" },
+  { id:"eur3", region:"EUROPE", name:"France 24", type:"INTL", url:"https://www.france24.com/en/rss" },
+  { id:"eur4", region:"EUROPE", name:"The Guardian World (UK)", type:"INTL", url:"https://www.theguardian.com/world/rss" },
+  { id:"eur5", region:"EUROPE", name:"Kyiv Independent (Ukraine)", type:"INTL", url:"https://kyivindependent.com/news-archive/rss/" },
+  { id:"rus1", region:"RUSSIA", name:"TASS (Russian state news agency)", type:"INTL", url:"https://tass.com/rss/v2.xml" },
+  { id:"rus2", region:"RUSSIA", name:"The Moscow Times (independent, in exile)", type:"INTL", url:"https://www.themoscowtimes.com/rss/news" },
+  { id:"rus3", region:"RUSSIA", name:"Meduza (independent, in exile)", type:"INTL", url:"https://meduza.io/rss/en/all" }
 ];
+const REGION_LABEL = { SEA:"SE Asia", LATAM:"Latin America", AFRICA:"Africa", EUROPE:"Europe", RUSSIA:"Russia" };
+// The backend fetches the RSS feeds directly (backend/horizonx_feeds.py); the relays below are only a fallback.
+const HX_API = "https://sigmalytic-backend.onrender.com/api/horizonx/feeds";
+let backendFeeds = {};
+async function fetchBackendFeeds() {
+  try {
+    const r = await fetch(HX_API);
+    if (!r.ok) return {};
+    const j = await r.json();
+    return (j && j.feeds) || {};
+  } catch (e) { return {}; }
+}
 
 const CHOKEPOINTS_PORTS = [
   "strait of hormuz","hormuz","bab el-mandeb","red sea","suez canal","panama canal",
@@ -433,7 +476,7 @@ function delBBox(idx) {
 
 function drawSide() {
   document.getElementById("srcList").innerHTML = FEEDS.map(f =>
-    `<div class="src"><span>${f.name} <b>${states[f.id] || "⏳"}</b></span><span class="bdg ${f.type}">${f.type}</span></div>`
+    `<div class="src"><span>${f.region ? "[" + REGION_LABEL[f.region] + "] " : ""}${f.name} <b>${states[f.id] || "⏳"}</b></span><span class="bdg ${f.type}">${f.type}</span></div>`
   ).join("");
 }
 
@@ -592,6 +635,8 @@ async function getFeed(feed) {
   if (feed.type === "SAT") {
     try { return await fetchNasaEonet(feed.url); } catch (e) { return null; }
   }
+  const b = backendFeeds[feed.id];
+  if (b && b.ok && b.items && b.items.length) return b.items;
   try {
     const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feed.url));
     const j = await r.json();
@@ -631,7 +676,8 @@ async function loadAll() {
   let ok = 0, done = 0;
   FEEDS.forEach(f => states[f.id] = "⏳");
   drawSide();
-  document.getElementById("stat").textContent = "Polling 16 all-hazards, orbital, air, maritime & security feeds...";
+  document.getElementById("stat").textContent = `Polling ${FEEDS.length} all-hazards, orbital, air, maritime, security & regional press feeds...`;
+  backendFeeds = await fetchBackendFeeds();
 
   const firmsThermal = await fetchFirmsThermalBoxes();
   if (firmsThermal.length) {
@@ -648,8 +694,9 @@ async function loadAll() {
       res.forEach(x => {
         const desc = clean(x.description).slice(0, 240);
         const baseObj = {
-          src: f.name,
+          src: f.region ? `${f.name} · ${REGION_LABEL[f.region]}` : f.name,
           type: f.type,
+          region: f.region || "",
           title: x.title,
           link: x.link,
           dt: new Date(x.pubDate),
@@ -678,6 +725,7 @@ function render() {
 
   const list = items.filter(i => {
     if (cat === "SEC" && !i.hasSec) return false;
+    else if (cat.startsWith("REG:")) { if (i.region !== cat.slice(4)) return false; }
     else if (cat !== "ALL" && cat !== "SEC" && i.type !== cat) return false;
     if (lvl === "HIGH" && i.level !== "HIGH") return false;
     if (lvl === "MED" && i.level === "LOW") return false;
@@ -727,6 +775,8 @@ function prepareAndPrint() {
 
 initControls();
 drawSide();
+document.getElementById("catAll").textContent = `All Domains (${FEEDS.length} Sources)`;
+document.getElementById("kSrc").textContent = "0/" + FEEDS.length;
 loadAll();
 </script>
 </body>

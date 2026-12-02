@@ -1646,6 +1646,14 @@ def macro_radar_inputs():
     return JSONResponse(macro_radar_service.inputs(), headers={"Cache-Control": "no-store"})
 
 
+# HorizonX: the monitor's RSS feeds (original plus regional English-language press) fetched server-side.
+@app.get("/api/horizonx/feeds")
+def horizonx_feeds():
+    from fastapi.responses import JSONResponse
+    from backend import horizonx_feeds as hx
+    return JSONResponse(hx.feeds(), headers={"Cache-Control": "no-store"})
+
+
 # Financial System Early Warning Radar: collection and scoring run here (backend/financial_radar_engine.py, the
 # original financial_radar_server.py); the browser only receives finished readings.
 @app.get("/api/financial-radar/current")

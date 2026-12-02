@@ -7,7 +7,8 @@ frontend at /terminal/horizonx and shown in the tab inside an iframe.
 Isolation: the monitor inserts headlines from public third-party RSS feeds into its page. So it is always served
 with a CSP `sandbox` directive (no allow-same-origin): it runs with an opaque origin and cannot read the platform's
 session, cookies or storage, even if a feed carried hostile markup, and even when opened in its own window.
-Its network access is limited to the services it uses (rss2json, allorigins, NASA EONET and NASA FIRMS).
+Its network access is limited to the services it uses (the platform backend, which fetches the RSS feeds,
+with rss2json and allorigins as fallback relays, NASA EONET and NASA FIRMS).
 Because an opaque origin has no localStorage, a small in-memory stand-in is added in front of the page: the
 watchlist, bounding boxes and FIRMS key work during a visit but reset when the page reloads."""
 from __future__ import annotations
@@ -28,8 +29,8 @@ CSP = (
     "script-src 'unsafe-inline'; "
     "style-src 'unsafe-inline'; "
     "img-src data:; "
-    "connect-src https://api.rss2json.com https://api.allorigins.win https://eonet.gsfc.nasa.gov "
-    "https://firms.modaps.eosdis.nasa.gov; "
+    "connect-src https://sigmalytic-backend.onrender.com https://api.rss2json.com https://api.allorigins.win "
+    "https://eonet.gsfc.nasa.gov https://firms.modaps.eosdis.nasa.gov; "
     "form-action 'none'; base-uri 'none'"
 )
 
